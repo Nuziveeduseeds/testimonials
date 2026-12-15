@@ -7683,7 +7683,7 @@ async function reviewJackets(files) {
   const rows = [];
   for (const f of files) {
     const r = { file: f, url: URL.createObjectURL(f), lang: '', orient: '', note: '' };
-    r.lang = matchJacket(f.name);
+    const mj = matchJacket(f.name); r.lang = mj.name; if (mj.set) r.newSet = mj;
     try {
       const img = await imgOf(f), ratio = img.naturalWidth / img.naturalHeight;
       r.orient = Math.abs(ratio - 16 / 9) < 0.03 ? 'landscape' : Math.abs(ratio - 9 / 16) < 0.03 ? 'portrait' : '';
@@ -7699,9 +7699,9 @@ function renderJkReview() {
   const ok = (r) => r.lang && r.orient && !r.note;
   $('#su-jk-review').innerHTML = `<table class="rv"><thead><tr><th></th><th>File</th><th>Language</th><th>Format</th><th>Status</th></tr></thead><tbody>${rows.map((r, i) => `<tr data-i="${i}">
     <td class="checker"><img src="${r.url}" alt=""></td><td>${esc(r.file.name)}</td>
-    <td><select data-k="lang"><option value="">Choose…</option>${A.languages.map((l) => `<option ${l === r.lang ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></td>
+    <td><select data-k="lang"><option value="">Choose…</option>${r.newSet ? `<option value="${esc(r.newSet.name)}" ${r.lang === r.newSet.name ? 'selected' : ''}>${esc(r.newSet.name)} (new)</option>` : ''}${A.languages.map((l) => `<option ${l === r.lang ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></td>
     <td><select data-k="orient"><option value="">Choose…</option><option value="landscape" ${r.orient === 'landscape' ? 'selected' : ''}>16:9</option><option value="portrait" ${r.orient === 'portrait' ? 'selected' : ''}>9:16</option></select></td>
-    <td>${r.note ? `<span class="tag no">${esc(r.note)}</span>` : ok(r) ? `<span class="tag ok">${A.jackets[r.lang]?.[r.orient] ? 'Will replace' : 'Ready'}</span>` : '<span class="tag chk">Choose language</span>'}</td></tr>`).join('')}</tbody></table>
+    <td>${r.note ? `<span class="tag no">${esc(r.note)}</span>` : ok(r) ? (r.newSet && r.lang === r.newSet.name ? '<span class="tag ok">New jacket set — will be added</span>' : A.jackets[r.lang]?.[r.orient] ? `<span class="tag chk">Will replace current ${esc(r.lang)} jacket</span>` : '<span class="tag ok">Ready</span>') : '<span class="tag chk">Choose language</span>'}</td></tr>`).join('')}</tbody></table>
     <div class="rv-act"><button class="btn primary" id="jk-save">Upload ${rows.filter(ok).length} jacket${rows.filter(ok).length === 1 ? '' : 's'}</button><button class="btn ghost" id="jk-cancel">Cancel</button><span class="muted" id="jk-prog"></span></div>`;
   $('#jk-save').disabled = !rows.some(ok);
 }
@@ -7710,6 +7710,12 @@ $('#su-jk-review').addEventListener('click', async (e) => {
   if (e.target.id === 'jk-cancel') { SU.jkRows = []; renderJkReview(); }
   if (e.target.id !== 'jk-save') return;
   const todo = SU.jkRows.filter((r) => r.lang && r.orient && !r.note); e.target.disabled = true; let n = 0;
+  const added = new Set();
+  for (const r of todo) if (r.newSet && r.lang === r.newSet.name && !added.has(r.lang)) {
+    added.add(r.lang);
+    try { await api('/api/admin/jacket-names', { method: 'POST', json: { set: r.newSet.set, language: r.newSet.language } }); }
+    catch (err) { if (!/already/i.test(err.message)) { toast(err.message, 5000); e.target.disabled = false; return; } }
+  }
   for (const r of todo) { $('#jk-prog').textContent = `Uploading ${++n} of ${todo.length}…`; await upload(`/api/admin/jackets/${encodeURIComponent(r.lang)}/${r.orient}`, r.file); }
   toast(`${todo.length} jacket${todo.length > 1 ? 's' : ''} uploaded`); SU.jkRows = []; renderJkReview(); loadSetup();
 });
@@ -7720,7 +7726,19 @@ function matchJacket(fname) {
   const alias = (w) => Object.entries(ALIASES).filter(([, v]) => v.toLowerCase() === w).map(([k]) => k).concat(w);
   const hits = A.languages.map((n) => { const words = n.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
     return { n, k: words.length, ok: words.every((w) => alias(w).some((a) => low.includes(a))) }; }).filter((x) => x.ok).sort((a, b) => b.k - a.k);
-  return hits[0]?.n || '';
+  if (hits[0]?.k > 1) return { name: hits[0].n };            // an existing set, e.g. "Asankheti · Telugu"
+  // extra words in the file name besides the language (e.g. "NSL_Asankheti_Hindi") = a jacket set that isn't in the list yet
+  const toks = low.split(' ').filter(Boolean);
+  const langOf = (t) => ALIASES[t] || A.languages.find((n) => !n.includes(' · ') && n.toLowerCase() === t);
+  const li = toks.findIndex((t) => langOf(t));
+  if (li < 0) return { name: hits[0]?.n || '' };
+  const lang = langOf(toks[li]);
+  const NOISE = /^(nsl|nuziveedu|seeds?|jacket|jackets|brand|landscape|portrait|horizontal|vertical|final|copy|new|hd|fhd|v\d+|\d+|\d+x\d+|l|p)$/;
+  const extra = toks.filter((t, i) => i !== li && !NOISE.test(t) && !langOf(t));
+  if (!extra.length) return { name: hits[0]?.n || lang };
+  const set = extra.map((w) => w[0].toUpperCase() + w.slice(1)).join(' '), name = `${set} · ${lang}`;
+  const have = A.languages.find((n) => n.toLowerCase() === name.toLowerCase());
+  return have ? { name: have } : { name, set, language: lang };
 }
 // --- packets by crop: choose crop, add images, name them, save (existing variety of that crop is updated, otherwise a new one is added)
 let suCrop = null;
