@@ -779,6 +779,13 @@ details.bulk{margin-top:14px}details.bulk summary{cursor:pointer;color:#555;font
       </div>
       <div class="tabp" id="t-jackets">
         <p class="muted">Transparent PNGs from the brand team. Landscape is 1920 × 1080, portrait is 1080 × 1920. MDOs only see languages that have a jacket for the format they pick.</p>
+        <form class="jk-add" id="jk-add2">
+          <span class="muted small"><b>Add a new jacket</b> (new language or new set like Asankheti):</span>
+          <input name="set" placeholder="Jacket set (optional, e.g. Asankheti)" maxlength="30" autocomplete="off">
+          <input name="language" placeholder="Language, e.g. Telugu" maxlength="30" list="jk-lang-list" required autocomplete="off">
+          <button class="btn primary sm">Add jacket</button>
+        </form>
+        <p class="muted small">After adding, its card appears below — tap <b>Upload</b> under Landscape or Portrait.</p>
         <div class="jk" id="jk"></div>
       </div>
       <div class="tabp" id="t-matrix" hidden>
@@ -7489,8 +7496,7 @@ function renderJackets() {
     const j = A.jackets[l] || {};
     const slot = (o) => `<div class="slot"><div class="pv ${o[0]} checker">${j[o] ? `<img src="${esc(j[o])}" alt="">` : 'Not uploaded'}</div>
       <span>${o === 'landscape' ? '1920 × 1080' : '1080 × 1920'}</span><div class="row"><button class="btn sm ${j[o] ? 'ghost' : 'primary'}" data-jk="${esc(l)}|${o}">${j[o] ? 'Replace' : 'Upload'}</button>${j[o] ? `<button class="btn sm ghost" data-jkdel="${esc(l)}|${o}">Remove</button>` : ''}</div></div>`;
-    const n = (j.landscape ? 1 : 0) + (j.portrait ? 1 : 0);
-    return `<div class="jl"><h3>${esc(l)} <small class="muted">${n}/2</small></h3><div class="two">${slot('landscape')}${slot('portrait')}</div></div>`;
+    return `<div class="jl"><h3>${esc(l)} <button type="button" class="linkbtn muted" data-jkrm="${esc(l)}" title="Remove this jacket" style="float:right">×</button></h3><div class="two">${slot('landscape')}${slot('portrait')}</div></div>`;
   }).join('');
 }
 // one jacket file into one slot (language/set × landscape/portrait), checked before upload
@@ -7505,6 +7511,9 @@ async function uploadJacketSlot(lang, o) {
   } catch (err) { toast(err.message, 5000); return false; }
 }
 $('#jk').addEventListener('click', async (e) => {
+  const rm = e.target.closest('[data-jkrm]');
+  if (rm) { const n = rm.dataset.jkrm; if (!confirm(`Remove "${n}"? MDOs will no longer see this jacket.`)) return;
+    try { await api('/api/admin/jacket-names/' + encodeURIComponent(n), { method: 'DELETE' }); toast(`${n} removed`); loadAssets(); } catch (err) { toast(err.message, 5000); } return; }
   const up = e.target.closest('[data-jk]'), del = e.target.closest('[data-jkdel]');
   if (up) { const [lang, o] = up.dataset.jk.split('|'); if (await uploadJacketSlot(lang, o)) loadAssets(); }
   if (del) { const [lang, o] = del.dataset.jkdel.split('|'); await api(`/api/admin/jackets/${encodeURIComponent(lang)}/${o}`, { method: 'DELETE' }); toast('Jacket removed'); loadAssets(); }
@@ -7656,11 +7665,11 @@ function renderSetupSummary() {
 }
 
 // --- jacket list: add a language or a jacket set, remove one
-$('#jk-add').addEventListener('submit', async (e) => {
+['#jk-add', '#jk-add2'].forEach((id) => $(id).addEventListener('submit', async (e) => {
   e.preventDefault(); const f = e.target;
-  try { const r = await api('/api/admin/jacket-names', { method: 'POST', json: { set: f.set.value, language: f.language.value } }); toast(`${r.name} added — now upload its jackets`); f.reset(); loadSetup(); }
+  try { const r = await api('/api/admin/jacket-names', { method: 'POST', json: { set: f.set.value, language: f.language.value } }); toast(`${r.name} added — now upload its jackets`); f.reset(); id === '#jk-add' ? loadSetup() : loadAssets(); }
   catch (err) { toast(err.message, 5000); }
-});
+}));
 $('#su-jk-grid').addEventListener('click', async (e) => {
   const s2 = e.target.closest('[data-su-jk]');
   if (s2) { const [lang, o] = s2.dataset.suJk.split('|'); if (await uploadJacketSlot(lang, o)) loadSetup(); return; }
