@@ -186,6 +186,10 @@ input:focus,select:focus,button:focus-visible{outline:3px solid #F6B7BB;outline-
 .linkbtn{background:none;border:0;padding:0;color:inherit;text-decoration:underline;font:inherit;font-weight:700;cursor:pointer;min-height:0}
 /* My videos: on narrow phones the status badges go on their own line under the details */
 @media (max-width:520px){.qi{flex-wrap:wrap}.qi div{flex:1 1 calc(100% - 120px);min-width:0}.qi .st,.qi .dl{margin-left:108px}.qi .st+.st,.qi .st+.dl{margin-left:0}}
+.tl-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}
+.tl-chips button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font:inherit;font-size:15px;min-height:36px;cursor:pointer}
+.tl-chips button.on{border-color:#1E8E4E;background:#F2FBF5;font-weight:600}
+.up-farmer .tl-chips{grid-column:1/-1}
 
 </style>
 <style id="css-admin" media="not all">
@@ -399,6 +403,29 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:
 @media (max-width:900px){.rj-wrap{grid-template-columns:1fr}}
 .rj-h{font-size:14px;margin:4px 0 8px}
 .rj-hi{color:#A0101F}
+.lg{position:relative}.lg-x{border:0;background:none;color:#999;font-size:16px;line-height:1;cursor:pointer;padding:0 0 0 6px}.lg-x:hover{color:#C8102E}
+.jk-add{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0 4px}.jk-add input{padding:7px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;min-width:200px}
+.cp-n{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px}.cp-n.has{border-color:#1E8E4E;background:#F2FBF5}
+.nv{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}.nv input,.nv select{padding:5px 8px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:13px}
+.su-how{margin:4px 0 10px}
+.jk-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.jkc{border:1px solid var(--line);border-radius:12px;padding:10px;background:#fff}
+.jkc-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.jkc-s{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.jks{display:flex;flex-direction:column;align-items:center;gap:4px;border:1px dashed #cfc7bd;border-radius:10px;padding:8px 6px;background:#FBF9F6;cursor:pointer;font:inherit;font-size:12px}
+.jks.on{border-style:solid;border-color:#1E8E4E;background:#F2FBF5}.jks small{color:#777}.jks.on small{color:#16703C;font-weight:600}
+.jks-pv{display:flex;align-items:center;justify-content:center;border-radius:6px;overflow:hidden;color:#aaa;font-size:20px}
+.jks.landscape .jks-pv{width:96px;height:54px}.jks.portrait .jks-pv{width:34px;height:60px}.jks-pv img{width:100%;height:100%;object-fit:contain}
+.crop-pick{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.cpk{display:flex;flex-direction:column;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:8px 14px;background:#fff;cursor:pointer;font:inherit}
+.cpk small{color:#777}.cpk.has small{color:#16703C}.cpk.sel{border:2px solid var(--red);background:#FFF5F5}
+.pk-bar{margin:4px 0 12px}
+.pk-thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin:10px 0}
+.pkt{display:flex;flex-direction:column;align-items:center;gap:4px;border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center;font-size:13px}
+.pkt span{width:80px;height:100px;display:flex;align-items:center;justify-content:center}.pkt img{max-width:100%;max-height:100%}
+.pkt small{color:#777}
+details.bulk{margin-top:14px}details.bulk summary{cursor:pointer;color:#555;font-size:14px;padding:6px 0}
+#su-pk-new input{padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:inherit;width:100%}
 
 </style>
 </head>
@@ -456,7 +483,7 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:
         <button type="button" class="or-opt" data-o="landscape" role="radio"><span class="or-shape land"></span><b>Landscape 16:9</b><small>1920 × 1080 · YouTube, TV</small></button>
         <button type="button" class="or-opt" data-o="portrait" role="radio"><span class="or-shape port"></span><b>Portrait 9:16</b><small>1080 × 1920 · WhatsApp Status, Reels</small></button>
       </div>
-      <label for="sel-lang">Brand jacket language</label>
+      <label for="sel-lang">Brand jacket</label>
       <select id="sel-lang"></select>
       <p class="muted small" style="margin:12px 0 0">Preview — exactly how the video will look</p>
       <div class="jacket-prev"><div id="jacket-prev"></div></div>
@@ -466,7 +493,7 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:
       <h2><span class="n">4</span> Farmer details strip <small class="muted">(optional)</small></h2>
       <label class="switch"><input type="checkbox" id="tk-on"><span></span> Add farmer details strip?</label>
       <div id="tk-fields" class="tk-fields" hidden>
-        <p class="muted small">Type in any language. Text appears exactly as typed.</p>
+        <p class="muted small tl-hint" id="tk-hint">Type in any language. Text appears exactly as typed.</p>
         <div class="grid2">
           <div><label for="f-name">Farmer name</label><input id="f-name" data-k="name"></div>
           <div><label for="f-village">Village</label><input id="f-village" data-k="village"></div>
@@ -506,7 +533,7 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:
     <b>Add the brand jacket to this video</b>
     <p id="up-info"></p>
     <div class="up-grid">
-      <label>1. Brand jacket language<select id="up-lang"></select></label>
+      <label>1. Brand jacket<select id="up-lang"></select></label>
       <label>2. Crop<select id="up-crop"></select></label>
       <label class="span2">Video type <small id="up-vtype-hint" class="vt-hint"></small><select id="up-vtype"></select></label>
     </div>
@@ -520,7 +547,7 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:
       <input data-k="district" placeholder="District" aria-label="District">
       <input data-k="state" placeholder="State" aria-label="State">
       <input data-k="phone" placeholder="Phone number" inputmode="tel" aria-label="Phone number">
-      <small>Type in any language — shown exactly as typed.</small>
+      <small class="tl-hint" id="up-tk-hint">Type in any language — shown exactly as typed.</small>
     </div>
     <div class="up-row"><button class="btn primary" id="up-go" type="button">Add brand jacket</button><button class="btn ghost light" id="up-other" type="button">Choose another video</button></div>
   </div>
@@ -593,21 +620,35 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:
 
       <article class="card su">
         <div class="su-h"><span class="su-n" id="su-n1">1</span><div><h2>Brand jackets</h2><p class="muted" id="su-jk-sum"></p></div></div>
-        <div class="lang-grid" id="su-jk-grid"></div>
+        <p class="muted small su-how">Tap <b>Landscape</b> or <b>Portrait</b> under a jacket to upload its PNG (landscape 1920×1080, portrait 1080×1920, transparent).</p>
+        <div class="jk-cards" id="su-jk-grid"></div>
+        <form class="jk-add" id="jk-add">
+          <span class="muted small">Add a language or a new jacket set:</span>
+          <input name="set" placeholder="Jacket set (optional, e.g. Asankheti)" maxlength="30" autocomplete="off">
+          <input name="language" placeholder="Language, e.g. Assamese" maxlength="30" list="jk-lang-list" required autocomplete="off">
+          <datalist id="jk-lang-list"><option>Hindi</option><option>Telugu</option><option>Marathi</option><option>Kannada</option><option>Bengali</option><option>Gujarati</option><option>Tamil</option><option>Odia</option><option>Punjabi</option><option>English</option><option>Assamese</option><option>Malayalam</option><option>Urdu</option></datalist>
+          <button class="btn ghost sm">Add</button>
+        </form>
+        <details class="bulk"><summary>Upload many jackets at once (matched by file name)</summary>
         <label class="drop" data-drop="jk"><input type="file" accept="image/png" multiple hidden>
-          <b>Drop all jacket PNGs here, or click to choose</b>
-          <span>Put the language in each file name, for example <code>Telugu_1920x1080.png</code>. Landscape or portrait is detected from the image size.</span></label>
-        <div class="review" id="su-jk-review"></div>
+          <b>Drop jacket PNGs here, or click to choose</b>
+          <span>Put the jacket name in each file name, for example <code>Telugu_1920x1080.png</code> or <code>Asankheti_Telugu_1080x1920.png</code>. Landscape or portrait is detected from the image size.</span></label>
+        <div class="review" id="su-jk-review"></div></details>
       </article>
 
       <article class="card su">
         <div class="su-h"><span class="su-n" id="su-n2">2</span><div><h2>Seed packet images</h2><p class="muted" id="su-pk-sum"></p></div>
-          <button class="btn ghost sm su-side" id="su-missing">Download missing list</button></div>
-        <div class="crop-prog" id="su-pk-crops"></div>
+          <button class="btn ghost sm su-side" id="su-missing">Varieties without image (CSV)</button></div>
+        <p class="muted small su-how"><b>1.</b> Choose the crop &nbsp; <b>2.</b> Add its packet images &nbsp; <b>3.</b> Check the names and save.</p>
+        <div class="crop-pick" id="su-pk-crops"></div>
+        <div class="pk-bar"><button class="btn primary" id="pk-add-btn" type="button">+ Add packet images</button><input type="file" id="pk-add-file" accept="image/png,image/webp" multiple hidden></div>
+        <div class="review" id="su-pk-new"></div>
+        <div class="pk-thumbs" id="su-pk-list"></div>
+        <details class="bulk"><summary>Upload many packets at once (matched by product code in the file name)</summary>
         <label class="drop" data-drop="pk"><input type="file" accept="image/png,image/webp" multiple hidden>
-          <b>Drop all packet PNGs here, or click to choose</b>
-          <span>Files are matched to varieties by product code or hybrid number in the file name, for example <code>NCS-1012.png</code> or <code>NMH-1368-Danvir.png</code>. You can fix any match before saving.</span></label>
-        <div class="review" id="su-pk-review"></div>
+          <b>Drop packet PNGs here, or click to choose</b>
+          <span>Files are matched to varieties by product code or hybrid number in the file name, for example <code>NCS-1012.png</code>. You can fix any match before saving.</span></label>
+        <div class="review" id="su-pk-review"></div></details>
       </article>
 
       <div class="su-two">
@@ -928,7 +969,7 @@ const Local = (() => {
     for (const [l, o] of Object.entries(S.jackets)) { jackets[l] = {}; for (const [k, ref] of Object.entries(o)) jackets[l][k] = url(ref); }
     const outros = {}; for (const [k, ref] of Object.entries(S.outros || {})) outros[k] = url(ref);
     const products = S.products.filter((x) => x.active).map((p) => ({ id: p.id, crop: p.crop, name: p.name, code: p.code, packshot: url(p.packshot), states: p.states }));
-    return { version: Date.now(), qc: S.qc || null, states: S.states, crops: S.crops, languages: M.LANGUAGES, stateLanguage: M.STATE_LANGUAGE, products, jackets, outros, logo: url(S.logo) };
+    return { version: Date.now(), qc: S.qc || null, states: S.states, crops: S.crops, languages: S.jacketNames || M.LANGUAGES, stateLanguage: M.STATE_LANGUAGE, products, jackets, outros, logo: url(S.logo) };
   }
   function parseCsv(t) {
     const rows = []; let row = [], cell = '', qt = false;
@@ -1001,7 +1042,7 @@ const Local = (() => {
       const [v, mdos] = [await allVideos(), ok(await sb.from('mdos').select('*').order('name')) || []];
       const seen = new Set(), districts = [];
       [...v, ...mdos].forEach((r) => { const k = r.state + '|' + r.district; if (r.district && !seen.has(k)) { seen.add(k); districts.push({ state: r.state, district: r.district }); } });
-      return { states: S.states, crops: S.crops.map((c) => c.key), languages: M.LANGUAGES, districts, mdos, varieties: S.products.map((p) => ({ crop: p.crop, name: p.name })) };
+      return { states: S.states, crops: S.crops.map((c) => c.key), languages: S.jacketNames || M.LANGUAGES, districts, mdos, varieties: S.products.map((p) => ({ crop: p.crop, name: p.name })) };
     }],
     ['GET', /^\/api\/admin\/videos$/, async ({ q }) => {
       const v = filter(await allVideos(), q), off = Number(q.get('offset')) || 0, lim = Math.min(Number(q.get('limit')) || 48, 200);
@@ -1064,8 +1105,9 @@ const Local = (() => {
     ['POST', /^\/api\/admin\/products$/, async ({ body }) => {
       await loadMaster(true);
       if (!body.crop || !String(body.name || '').trim()) bad(400, 'Crop and variety name are required.');
-      S.products.push({ id: S.nextId++, crop: body.crop, name: body.name.trim(), code: (body.code || '').trim() || null, packshot: null, active: 1, states: [...(M.DEFAULT_CROP_STATES[body.crop] || [])] });
-      await save(); return { ok: true };
+      const id = S.nextId++;
+      S.products.push({ id, crop: body.crop, name: body.name.trim(), code: (body.code || '').trim() || null, packshot: null, active: 1, states: body.states === 'all' ? [...S.states] : Array.isArray(body.states) ? body.states.filter((x) => S.states.includes(x)) : [...(M.DEFAULT_CROP_STATES[body.crop] || S.states)] });
+      await save(); return { ok: true, id };
     }],
     ['PUT', /^\/api\/admin\/products\/(\d+)$/, async ({ m, body }) => {
       await loadMaster(true);
@@ -1086,6 +1128,20 @@ const Local = (() => {
       S.products.find((x) => x.id === Number(m[1])).packshot = ref; await save(); return { ok: true };
     }],
     ['DELETE', /^\/api\/admin\/products\/(\d+)\/packshot$/, async ({ m }) => { await loadMaster(true); S.products.find((x) => x.id === Number(m[1])).packshot = null; await save(); return { ok: true }; }],
+    // jacket list is editable: new languages, and extra jacket sets shown as "Set · Language"
+    ['POST', /^\/api\/admin\/jacket-names$/, async ({ body }) => {
+      await loadMaster(true); const lang = String(body?.language || '').trim(), set = String(body?.set || '').trim();
+      if (!lang) bad(400, 'Type a language.');
+      if (/[\/·|]/.test(lang + set) || (lang + set).length > 40) bad(400, 'Use letters and spaces only (max 40).');
+      const name = set ? `${set} · ${lang}` : lang, list = S.jacketNames || [...M.LANGUAGES];
+      if (list.some((x) => x.toLowerCase() === name.toLowerCase())) bad(400, `${name} is already in the list.`);
+      S.jacketNames = [...list, name]; await save(); return { ok: true, name };
+    }],
+    ['DELETE', /^\/api\/admin\/jacket-names\/([^/]+)$/, async ({ m }) => {
+      await loadMaster(true); const name = decodeURIComponent(m[1]);
+      S.jacketNames = (S.jacketNames || [...M.LANGUAGES]).filter((x) => x !== name); delete S.jackets[name];
+      await save(); return { ok: true };
+    }],
     ['POST', /^\/api\/admin\/jackets\/([^/]+)\/(landscape|portrait)$/, async ({ m, form }) => {
       const l = decodeURIComponent(m[1]); const ref = await putBrand(form.get('file'), 'jackets'); await loadMaster(true);
       (S.jackets[l] ||= {})[m[2]] = ref; await save(); return { ok: true };
@@ -1322,6 +1378,82 @@ const Local = (() => {
   Q.assets = A;
   g.NSLQueue = Q;
 })(typeof self !== 'undefined' ? self : window);
+
+</script>
+<script>
+/* Type in English, get the jacket's language: "ramarao" → "రామారావు" (Telugu), "रामाराव" (Hindi) …
+   With internet: Google Input Tools suggestions (only the typed word is sent; no video, no phone number).
+   Without internet: a phonetic converter built in here, so it still works in the field. */
+(function (g) {
+  // Unicode Indic blocks share one layout, so one table (Devanagari offsets) serves every script
+  const S = {
+    hindi: { itc: 'hi', base: 0x0900 }, marathi: { itc: 'mr', base: 0x0900 }, nepali: { itc: 'ne', base: 0x0900 }, sanskrit: { itc: 'sa', base: 0x0900 },
+    bengali: { itc: 'bn', base: 0x0980, noVa: true }, assamese: { itc: 'as', base: 0x0980, noVa: true },
+    punjabi: { itc: 'pa', base: 0x0A00 }, gujarati: { itc: 'gu', base: 0x0A80 }, odia: { itc: 'or', base: 0x0B00 },
+    tamil: { itc: 'ta', base: 0x0B80, dr: true, tamil: true }, telugu: { itc: 'te', base: 0x0C00, dr: true },
+    kannada: { itc: 'kn', base: 0x0C80, dr: true }, malayalam: { itc: 'ml', base: 0x0D00, dr: true },
+  };
+  const scriptFor = (lang) => S[String(lang || '').split(' · ').pop().trim().toLowerCase()] || null;
+  const isLatin = (w) => /[a-z]/i.test(w) && /^[a-z'.-]+$/i.test(w);
+
+  const CONS = [['ksh', [0x15, 0x4D, 0x37]], ['chh', [0x1B]], ['kh', [0x16]], ['gh', [0x18]], ['ch', [0x1A]], ['jh', [0x1D]], ['th', [0x25]], ['dh', [0x27]],
+    ['ph', [0x2B]], ['bh', [0x2D]], ['sh', [0x36]], ['k', [0x15]], ['g', [0x17]], ['c', [0x1A]], ['j', [0x1C]], ['t', [0x24]], ['d', [0x26]],
+    ['n', [0x28]], ['p', [0x2A]], ['f', [0x2B]], ['b', [0x2C]], ['m', [0x2E]], ['y', [0x2F]], ['r', [0x30]], ['l', [0x32]], ['v', [0x35]], ['w', [0x35]],
+    ['s', [0x38]], ['h', [0x39]], ['z', [0x1C]], ['x', [0x15, 0x4D, 0x38]], ['q', [0x15]]];
+  // [typed, independent vowel, vowel sign] — e/o: short in Dravidian scripts, long elsewhere
+  const VOW = (dr) => [['aa', 0x06, 0x3E], ['ai', 0x10, 0x48], ['au', 0x14, 0x4C], ['ou', 0x14, 0x4C], ['ii', 0x08, 0x40], ['ee', 0x08, 0x40], ['uu', 0x0A, 0x42], ['oo', 0x0A, 0x42],
+    ['ae', 0x0F, 0x47], ['oa', 0x13, 0x4B], ['a', 0x05, null], ['i', 0x07, 0x3F], ['u', 0x09, 0x41], ['e', dr ? 0x0E : 0x0F, dr ? 0x46 : 0x47], ['o', dr ? 0x12 : 0x13, dr ? 0x4A : 0x4B]];
+  const TAMIL = { 0x16: 0x15, 0x17: 0x15, 0x18: 0x15, 0x19: 0x19, 0x1B: 0x1A, 0x1D: 0x1C, 0x20: 0x1F, 0x21: 0x1F, 0x22: 0x1F, 0x25: 0x24, 0x26: 0x24, 0x27: 0x24, 0x2B: 0x2A, 0x2C: 0x2A, 0x2D: 0x2A, 0x36: 0x37 };
+
+  function offline(word, sc) {
+    if (!sc) return word;
+    let w = word.toLowerCase();
+    if (sc.itc === 'te') w = w.replace(/ao$/, 'aavu').replace(/rao /g, 'raavu ');   // Telugu names: "rao" is written "రావు"
+    const V = VOW(sc.dr), out = []; let i = 0, pending = false, lastNasal = -1;
+    const fix = (o) => (sc.tamil ? TAMIL[o] ?? o : sc.noVa && o === 0x35 ? 0x2C : o);
+    const ch = (o) => String.fromCharCode(sc.base + fix(o));
+    while (i < w.length) {
+      const c = CONS.find(([k]) => w.startsWith(k, i));
+      if (c) {
+        const nasal = (c[0] === 'n' || c[0] === 'm') && !pending;
+        if (pending) {
+          // n/m before another consonant becomes the nasal sign (anusvara), except in Tamil
+          if (lastNasal === out.length - 1 && !sc.tamil && !['y', 'r', 'l', 'v', 'w', 'h'].includes(c[0])) out[out.length - 1] = ch(0x02);
+          else out.push(ch(0x4D));
+        }
+        c[1].forEach((o) => out.push(ch(o)));
+        lastNasal = nasal ? out.length - 1 : -1; pending = true; i += c[0].length; continue;
+      }
+      const v = V.find(([k]) => w.startsWith(k, i));
+      if (v) {
+        if (pending) { if (v[2]) out.push(ch(v[2])); } else out.push(ch(v[1]));
+        pending = false; lastNasal = -1; i += v[0].length; continue;
+      }
+      out.push(w[i]); pending = false; lastNasal = -1; i++;
+    }
+    if (pending && sc.tamil && w.endsWith('n') && !w.endsWith('nn')) out[out.length - 1] = String.fromCharCode(sc.base + 0x29); // Tamil final n is ன்
+    if (pending && sc.dr) out.push(ch(0x4D)); // Telugu/Kannada/Tamil/Malayalam write the final halant; Hindi etc. do not
+    return out.join('');
+  }
+
+  const cache = new Map();
+  async function suggest(word, sc, online = true) {
+    if (!sc || !isLatin(word)) return [word];
+    const key = sc.itc + ':' + word.toLowerCase();
+    if (cache.has(key)) return cache.get(key);
+    const fallback = [offline(word, sc)];
+    if (!online || !navigator.onLine) return fallback;
+    try {
+      const ac = new AbortController(), t = setTimeout(() => ac.abort(), 2500);
+      const r = await fetch(`https://inputtools.google.com/request?text=${encodeURIComponent(word)}&itc=${sc.itc}-t-i0-und&num=5&cp=0&cs=1&ie=utf-8&oe=utf-8&app=nsl`, { signal: ac.signal });
+      clearTimeout(t);
+      const j = await r.json(), list = j?.[0] === 'SUCCESS' ? j[1]?.[0]?.[1] : null;
+      if (list?.length) { cache.set(key, list); return list; }
+    } catch {}
+    return fallback;
+  }
+  g.NSLTranslit = { scriptFor, offline, suggest, isLatin };
+})(window);
 
 </script>
 <script>
@@ -6396,6 +6528,12 @@ async function checkOffline() {
 const L = (u) => Q.assets.local(u); // local copy of a brand file when saved
 // The Hindi jacket is built into the app, so there is always a jacket to record with, even on a phone that never finished downloading
 const builtinJacket = (o) => window.NSL_ASSETS?.[o === 'landscape' ? 'jacketL' : 'jacketP'] || null;
+function groupJackets(list, opt) {
+  const main = list.filter((l) => !l.includes(' · ')), sets = {};
+  list.filter((l) => l.includes(' · ')).forEach((l) => (sets[l.split(' · ')[0]] ||= []).push(l));
+  return (Object.keys(sets).length ? `<optgroup label="Main jacket">${main.map(opt).join('')}</optgroup>` : main.map(opt).join(''))
+    + Object.entries(sets).map(([k, v]) => `<optgroup label="${esc(k)}">${v.map(opt).join('')}</optgroup>`).join('');
+}
 function jacketSrc(l, o) {
   const u = S.boot?.jackets?.[l]?.[o];
   if (u && avail(u)) return u;
@@ -6449,12 +6587,15 @@ function renderSetup() {
   const up = (l) => !!b.jackets[l]?.[S.orientation], has = (l) => !!jacketSrc(l, S.orientation);
   if (S.prefLang && has(S.prefLang)) S.language = S.prefLang; // the MDO's own choice comes back once its jacket is available
   if (!has(S.language)) S.language = [b.stateLanguage[S.state], 'Hindi', ...b.languages].find((l) => l && has(l)) || null;
-  $('#sel-lang').innerHTML = b.languages.map((l) => `<option value="${esc(l)}" ${has(l) ? '' : 'disabled'}>${esc(l)}${has(l) ? '' : up(l) ? ' — not saved on this phone (needs internet)' : ' — jacket not uploaded yet'}</option>`).join('');
+  // jackets that are uploaded come first; extra jacket sets ("Asankheti · Telugu") are grouped under their set name
+  const opt = (l) => `<option value="${esc(l)}" ${has(l) ? '' : 'disabled'}>${esc(l.split(' · ').pop())}${has(l) ? '' : up(l) ? ' — not saved on this phone (needs internet)' : ' — not uploaded yet'}</option>`;
+  $('#sel-lang').innerHTML = groupJackets(b.languages.filter((l) => up(l) || l === 'Hindi'), opt);
   if (S.language) $('#sel-lang').value = S.language;
   // preview
   const pv = $('#jacket-prev'); pv.className = S.orientation;
   updatePreview();
   saveSetup(); setupError();
+  if (S.language !== tlLang) tlRelang(); else tlHint();
 }
 // Preview is drawn by the same compositor as the video, so packet size and position match exactly
 let pvSeq = 0;
@@ -6486,6 +6627,63 @@ document.querySelectorAll('.or-opt').forEach((b) => b.addEventListener('click', 
 $('#sel-lang').addEventListener('change', (e) => { S.language = S.prefLang = e.target.value; renderSetup(); });
 $('#tk-on').addEventListener('change', (e) => { S.tickerOn = e.target.checked; $('#tk-fields').hidden = !S.tickerOn; saveSetup(); updatePreview(); });
 let tkT;
+// ---- farmer details follow the jacket language: English typing turns into that script ("ramarao" → "రామారావు") ----
+const TL_KEYS = ['name', 'village', 'taluka', 'district', 'state']; // phone number stays as typed
+const tlMemo = new Map(); // converted word → the English typed, so a jacket change can redo it
+let tlLang = null, tlChips = null;
+const tlScript = () => (window.NSLTranslit ? NSLTranslit.scriptFor(S.language) : null);
+function tlHint() {
+  const sc = tlScript(), name = String(S.language || '').split(' · ').pop();
+  $('#tk-hint').textContent = sc ? `Type in English — name, village, mandal, district and state change to ${name} as you type. Phone number stays in English.` : 'Type in any language. Text appears exactly as typed.';
+  $('#up-tk-hint').textContent = sc ? `Type in English — it changes to ${name}. Phone stays in English.` : 'Type in any language — shown exactly as typed.';
+}
+function tlCommit(input) {
+  const k = input.dataset.k; S.farmer[k] = input.value;
+  document.querySelectorAll(`#tk-fields input[data-k="${k}"], #up-farmer input[data-k="${k}"]`).forEach((x) => { if (x !== input) x.value = input.value; });
+  saveSetup(); clearTimeout(tkT); tkT = setTimeout(() => { updatePreview(); if (E.phase === 'upload-ready') buildLayers().catch(() => {}); }, 350);
+}
+// completedOnly: convert only words already followed by a space (while typing); otherwise every English word (on leaving the box)
+async function tlConvert(input, completedOnly) {
+  const sc = tlScript(); if (!sc || !TL_KEYS.includes(input.dataset.k)) return;
+  const val = input.value, parts = val.split(/(\s+)/);
+  let idx = parts.map((_, i) => i).filter((i) => NSLTranslit.isLatin(parts[i]));
+  if (completedOnly) idx = idx.filter((i) => i < parts.length - 1);
+  if (!idx.length) return;
+  const res = await Promise.all(idx.map((i) => NSLTranslit.suggest(parts[i], sc)));
+  if (input.value !== val) return; // still typing; the next space handles it
+  idx.forEach((i, n) => { tlMemo.set(res[n][0], parts[i]); parts[i] = res[n][0]; });
+  input.value = parts.join(''); tlCommit(input);
+  const last = res[res.length - 1]; if (last.length > 1 && document.activeElement === input) tlShowChips(input, last);
+}
+// other spellings of the last word, to tap
+function tlShowChips(input, list) {
+  tlChips?.remove(); tlChips = document.createElement('div'); tlChips.className = 'tl-chips';
+  tlChips.innerHTML = list.slice(0, 5).map((w, i) => `<button type="button" class="${i ? '' : 'on'}" data-w="${esc(w)}">${esc(w)}</button>`).join('');
+  tlChips.addEventListener('pointerdown', (e) => {
+    const b = e.target.closest('[data-w]'); if (!b) return; e.preventDefault();
+    const cur = list.find((w) => input.value.includes(w)), w = b.dataset.w;
+    if (cur && cur !== w) { const at = input.value.lastIndexOf(cur); input.value = input.value.slice(0, at) + w + input.value.slice(at + cur.length); tlMemo.set(w, tlMemo.get(cur)); tlCommit(input); }
+    tlChips.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); list = [w, ...list.filter((x) => x !== w)];
+  });
+  input.insertAdjacentElement('afterend', tlChips);
+}
+document.addEventListener('focusout', (e) => { if (e.target.matches?.('#tk-fields input, #up-farmer input')) { tlConvert(e.target, false); setTimeout(() => { if (!document.activeElement?.closest?.('.tl-chips')) { tlChips?.remove(); tlChips = null; } }, 200); } });
+['#tk-fields', '#up-farmer'].forEach((sel) => $(sel).addEventListener('input', (e) => { if (/\s$/.test(e.target.value)) tlConvert(e.target, true); }));
+// jacket language changed: redo the farmer details in the new script (back to English for an English jacket)
+async function tlRelang() {
+  if (S.language === tlLang) return; tlLang = S.language; tlHint();
+  const sc = tlScript();
+  for (const k of TL_KEYS) {
+    const v = S.farmer[k]; if (!v) continue;
+    const parts = v.split(/(\s+)/), out = await Promise.all(parts.map(async (p) => {
+      if (!p.trim()) return p; const en = tlMemo.get(p) || (NSLTranslit.isLatin(p) ? p : null); if (!en) return p;
+      if (!sc) return en; const r = (await NSLTranslit.suggest(en, sc))[0]; tlMemo.set(r, en); return r;
+    }));
+    S.farmer[k] = out.join('');
+  }
+  document.querySelectorAll('#tk-fields input, #up-farmer input').forEach((i) => { if (i.dataset.k && document.activeElement !== i) i.value = S.farmer[i.dataset.k] || ''; });
+  saveSetup(); updatePreview(); if (E.phase === 'upload-ready') buildLayers().catch(() => {});
+}
 $('#tk-fields').addEventListener('input', (e) => { if (e.target.dataset.k) { S.farmer[e.target.dataset.k] = e.target.value; saveSetup(); clearTimeout(tkT); tkT = setTimeout(updatePreview, 400); } });
 $('#btn-queue').addEventListener('click', openQueue);
 $('#btn-camera').addEventListener('click', () => {
@@ -6716,7 +6914,7 @@ function renderUpPanel() {
   const b = S.boot, has = (l) => !!jacketSrc(l, S.orientation);
   const langs = b.languages.filter(has);
   if (!has(S.language)) S.language = [b.stateLanguage[S.state], 'Hindi', ...langs].find((l) => l && has(l)) || null;
-  $('#up-lang').innerHTML = langs.length ? langs.map((l) => `<option ${l === S.language ? 'selected' : ''}>${esc(l)}</option>`).join('') : '<option value="">No jacket uploaded</option>';
+  $('#up-lang').innerHTML = langs.length ? groupJackets(langs, (l) => `<option value="${esc(l)}" ${l === S.language ? 'selected' : ''}>${esc(l.split(' · ').pop())}</option>`) : '<option value="">No jacket uploaded</option>';
   const crops = b.crops.filter((c) => productsFor(S.state, c.key).length);
   $('#up-crop').innerHTML = crops.map((c) => `<option ${c.key === S.crop ? 'selected' : ''}>${esc(c.key)}</option>`).join('') || '<option value="">—</option>';
   const list = S.crop ? productsFor(S.state, S.crop).filter((p) => p.packshot && avail(p.packshot)).sort((a, z) => a.name.localeCompare(z.name)) : [];
@@ -7295,17 +7493,20 @@ function renderJackets() {
     return `<div class="jl"><h3>${esc(l)} <small class="muted">${n}/2</small></h3><div class="two">${slot('landscape')}${slot('portrait')}</div></div>`;
   }).join('');
 }
+// one jacket file into one slot (language/set × landscape/portrait), checked before upload
+async function uploadJacketSlot(lang, o) {
+  const f = await pickFile('image/png'); if (!f) return false;
+  try {
+    const img = await imgOf(f); const ratio = img.naturalWidth / img.naturalHeight, want = o === 'landscape' ? 16 / 9 : 9 / 16;
+    if (Math.abs(ratio - want) > 0.02) { toast(`This image is ${img.naturalWidth}×${img.naturalHeight}. ${o === 'landscape' ? 'Landscape needs 1920×1080 (16:9).' : 'Portrait needs 1080×1920 (9:16).'}`, 5000); return false; }
+    if (!(await hasAlpha(img))) { toast('This PNG has no transparent area — the camera would be hidden. Export with transparency.', 5000); return false; }
+    toast(`Uploading ${lang} ${o}…`);
+    await upload(`/api/admin/jackets/${encodeURIComponent(lang)}/${o}`, f); toast(`${lang} ${o} jacket saved`); return true;
+  } catch (err) { toast(err.message, 5000); return false; }
+}
 $('#jk').addEventListener('click', async (e) => {
   const up = e.target.closest('[data-jk]'), del = e.target.closest('[data-jkdel]');
-  if (up) {
-    const [lang, o] = up.dataset.jk.split('|'); const f = await pickFile('image/png'); if (!f) return;
-    try {
-      const img = await imgOf(f); const ratio = img.naturalWidth / img.naturalHeight, want = o === 'landscape' ? 16 / 9 : 9 / 16;
-      if (Math.abs(ratio - want) > 0.02) return toast(`This image is ${img.naturalWidth}×${img.naturalHeight}. ${o === 'landscape' ? 'Landscape needs 1920×1080 (16:9).' : 'Portrait needs 1080×1920 (9:16).'}`, 5000);
-      if (!(await hasAlpha(img))) return toast('This PNG has no transparent area — the camera would be hidden. Export with transparency.', 5000);
-      await upload(`/api/admin/jackets/${encodeURIComponent(lang)}/${o}`, f); toast(`${lang} ${o} jacket saved`); loadAssets();
-    } catch (err) { toast(err.message); }
-  }
+  if (up) { const [lang, o] = up.dataset.jk.split('|'); if (await uploadJacketSlot(lang, o)) loadAssets(); }
   if (del) { const [lang, o] = del.dataset.jkdel.split('|'); await api(`/api/admin/jackets/${encodeURIComponent(lang)}/${o}`, { method: 'DELETE' }); toast('Jacket removed'); loadAssets(); }
 });
 
@@ -7426,24 +7627,47 @@ function renderSetupSummary() {
   // jackets
   let jn = 0; const langsReady = [];
   $('#su-jk-grid').innerHTML = A.languages.map((l) => { const j = A.jackets[l] || {}; jn += !!j.landscape + !!j.portrait; if (j.landscape || j.portrait) langsReady.push(l);
-    return `<div class="lg">${esc(l)}<span><i class="dot ${j.landscape ? 'on' : ''}">16:9</i><i class="dot ${j.portrait ? 'on' : ''}">9:16</i></span></div>`; }).join('');
-  $('#su-jk-sum').textContent = `${jn} of ${A.languages.length * 2} uploaded · MDOs can use ${langsReady.length ? langsReady.join(', ') : 'no languages yet'}`;
+    const slot = (o, lbl) => `<button type="button" class="jks ${o} ${j[o] ? 'on' : ''}" data-su-jk="${esc(l)}|${o}" title="${j[o] ? 'Replace' : 'Upload'} ${esc(l)} ${lbl}">
+      <span class="jks-pv checker">${j[o] ? `<img src="${esc(j[o])}" alt="">` : '+'}</span><span>${lbl}</span><small>${j[o] ? '✓ Replace' : 'Upload'}</small></button>`;
+    return `<div class="jkc"><div class="jkc-h"><b>${esc(l)}</b><button type="button" class="lg-x" data-rm-jk="${esc(l)}" title="Remove ${esc(l)}" aria-label="Remove ${esc(l)}">×</button></div><div class="jkc-s">${slot('landscape', 'Landscape 16:9')}${slot('portrait', 'Portrait 9:16')}</div></div>`; }).join('');
+  $('#su-jk-sum').textContent = `${jn} jacket file${jn === 1 ? '' : 's'} uploaded · MDOs can use ${langsReady.length ? langsReady.join(', ') : 'no jackets yet'}. Add any language or jacket set below.`;
   // packets
   const act = A.allProducts.filter((p) => p.active); const withPk = act.filter((p) => p.packshot).length;
-  $('#su-pk-sum').textContent = `${withPk} of ${act.length} varieties have an image. MDOs can still record without a packet.`;
-  $('#su-pk-crops').innerHTML = A.crops.map((c) => { const ps = act.filter((p) => p.crop === c.key), r = ps.filter((p) => p.packshot).length;
-    return `<div class="cp"><b>${esc(c.key)}</b><small>${r} / ${ps.length}</small><i style="--w:${ps.length ? (r / ps.length * 100).toFixed(1) : 0}%"></i></div>`; }).join('');
+  // no fixed target: the variety list grows as packets are added
+  $('#su-pk-sum').textContent = `${withPk} packet image${withPk === 1 ? '' : 's'} uploaded. Upload any packet; new varieties can be added while uploading. MDOs can still record without a packet.`;
+  if (!A.crops.some((c) => c.key === suCrop)) suCrop = A.crops[0]?.key;
+  $('#su-pk-crops').innerHTML = A.crops.map((c) => { const r = act.filter((p) => p.crop === c.key && p.packshot).length;
+    return `<button type="button" class="cpk ${c.key === suCrop ? 'sel' : ''} ${r ? 'has' : ''}" data-su-crop="${esc(c.key)}" aria-pressed="${c.key === suCrop}"><b>${esc(c.key)}</b><small>${r} packet${r === 1 ? '' : 's'}</small></button>`; }).join('');
+  $('#pk-add-btn').textContent = `+ Add ${suCrop} packet images`;
+  const mine = act.filter((p) => p.crop === suCrop && p.packshot);
+  $('#su-pk-list').innerHTML = mine.length ? mine.map((p) => `<div class="pkt"><span class="checker"><img src="${esc(p.packshot)}" alt=""></span><b>${esc(p.name)}</b>${p.code ? `<small>${esc(p.code)}</small>` : ''}<button type="button" class="btn sm ghost" data-su-pkdel="${p.id}">Remove</button></div>`).join('')
+    : `<p class="muted small">No ${esc(suCrop)} packets yet.</p>`;
   const nO = Object.keys(A.outros || {}).length;
   $('#su-outro-sum').textContent = nO ? `${nO} of 2 custom outros uploaded.` : 'Using the built-in logo outro with music. Nothing needed.';
   const nM = SU.mdos.total;
-  $('#su-mdo-sum').textContent = `${fmtN(nM)} MDOs on the roster${nM <= 3 ? ' (only the samples — import your 1,500)' : ''}.`;
+  $('#su-mdo-sum').textContent = `${fmtN(nM)} MDO${nM === 1 ? '' : 's'} on the list.`;
   const st = (el, full, part) => { el.classList.toggle('done', full); el.classList.toggle('part', !full && part); };
-  st($('#su-n1'), jn === A.languages.length * 2, jn > 0); st($('#su-n2'), withPk === act.length, withPk > 0); st($('#su-n3'), true, true); st($('#su-n4'), nM > 3, nM > 0);
-  const pct = Math.round(((jn / (A.languages.length * 2)) + (act.length ? withPk / act.length : 0) + (nM > 3 ? 1 : 0)) / 3 * 100);
+  const fullPair = A.languages.some((l) => A.jackets[l]?.landscape && A.jackets[l]?.portrait), realMdos = SU.mdos.rows.some((m) => m.active && !/^(MDO100[1-3]|TEST\d+)$/.test(m.mdo_id));
+  st($('#su-n1'), fullPair, jn > 0); st($('#su-n2'), withPk > 0, false); st($('#su-n3'), true, true); st($('#su-n4'), realMdos, nM > 0);
+  const pct = Math.round(((fullPair ? 1 : jn ? 0.5 : 0) + (withPk ? 1 : 0) + (realMdos ? 1 : 0)) / 3 * 100);
   $('#su-score').innerHTML = `<b>${pct}%</b><span>setup<br>complete</span>`;
   if ($('#sh-url')) renderShare();
   $('#nav-setup').textContent = pct < 100 ? pct + '%' : '';
 }
+
+// --- jacket list: add a language or a jacket set, remove one
+$('#jk-add').addEventListener('submit', async (e) => {
+  e.preventDefault(); const f = e.target;
+  try { const r = await api('/api/admin/jacket-names', { method: 'POST', json: { set: f.set.value, language: f.language.value } }); toast(`${r.name} added — now upload its jackets`); f.reset(); loadSetup(); }
+  catch (err) { toast(err.message, 5000); }
+});
+$('#su-jk-grid').addEventListener('click', async (e) => {
+  const s2 = e.target.closest('[data-su-jk]');
+  if (s2) { const [lang, o] = s2.dataset.suJk.split('|'); if (await uploadJacketSlot(lang, o)) loadSetup(); return; }
+  const b = e.target.closest('[data-rm-jk]'); if (!b) return; const n = b.dataset.rmJk, has = A.jackets[n]?.landscape || A.jackets[n]?.portrait;
+  if (!confirm(`Remove "${n}" from the jacket list?${has ? ' Its uploaded jacket files will no longer be offered to MDOs.' : ''}`)) return;
+  try { await api('/api/admin/jacket-names/' + encodeURIComponent(n), { method: 'DELETE' }); toast(`${n} removed`); loadSetup(); } catch (err) { toast(err.message, 5000); }
+});
 
 // --- drop zones
 $$('[data-drop]').forEach((z) => {
@@ -7459,7 +7683,7 @@ async function reviewJackets(files) {
   const rows = [];
   for (const f of files) {
     const r = { file: f, url: URL.createObjectURL(f), lang: '', orient: '', note: '' };
-    const low = f.name.toLowerCase(); r.lang = Object.entries(ALIASES).find(([k]) => low.includes(k))?.[1] || '';
+    r.lang = matchJacket(f.name);
     try {
       const img = await imgOf(f), ratio = img.naturalWidth / img.naturalHeight;
       r.orient = Math.abs(ratio - 16 / 9) < 0.03 ? 'landscape' : Math.abs(ratio - 9 / 16) < 0.03 ? 'portrait' : '';
@@ -7490,6 +7714,61 @@ $('#su-jk-review').addEventListener('click', async (e) => {
   toast(`${todo.length} jacket${todo.length > 1 ? 's' : ''} uploaded`); SU.jkRows = []; renderJkReview(); loadSetup();
 });
 
+// file "Asankheti_Telugu_1920x1080.png" → "Asankheti · Telugu"; "Telugu_1920x1080.png" → "Telugu"
+function matchJacket(fname) {
+  const low = fname.toLowerCase().replace(/\.[a-z0-9]+$/, '').replace(/[^a-z0-9]+/g, ' ');
+  const alias = (w) => Object.entries(ALIASES).filter(([, v]) => v.toLowerCase() === w).map(([k]) => k).concat(w);
+  const hits = A.languages.map((n) => { const words = n.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+    return { n, k: words.length, ok: words.every((w) => alias(w).some((a) => low.includes(a))) }; }).filter((x) => x.ok).sort((a, b) => b.k - a.k);
+  return hits[0]?.n || '';
+}
+// --- packets by crop: choose crop, add images, name them, save (existing variety of that crop is updated, otherwise a new one is added)
+let suCrop = null;
+$('#su-pk-crops').addEventListener('click', (e) => { const b = e.target.closest('[data-su-crop]'); if (!b) return; suCrop = b.dataset.suCrop; SU.newPk = []; renderNewPk(); renderSetupSummary(); });
+$('#pk-add-btn').addEventListener('click', () => $('#pk-add-file').click());
+$('#pk-add-file').addEventListener('change', async (e) => {
+  const files = [...e.target.files]; e.target.value = ''; const rows = [];
+  for (const f of files) {
+    const r = { file: f, url: URL.createObjectURL(f), name: f.name.replace(/\.[a-z0-9]+$/i, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim(), code: '', note: '' };
+    try { r.img = await imgOf(f); if (!(await hasAlpha(r.img))) r.note = 'No transparent background (it will still work)'; } catch (err) { r.bad = err.message; }
+    rows.push(r);
+  }
+  SU.newPk = rows; renderNewPk();
+});
+const sameVariety = (r) => { const n = normK(r.name), c = normK(r.code);
+  return A.allProducts.find((p) => p.crop === suCrop && ((n && normK(p.name) === n) || (c && normK(p.code) === c))); };
+function renderNewPk() {
+  const rows = SU.newPk || []; if (!rows.length) { $('#su-pk-new').innerHTML = ''; return; }
+  $('#su-pk-new').innerHTML = `<table class="rv"><thead><tr><th></th><th>Variety name (as MDOs will see it)</th><th>Code (optional)</th><th></th></tr></thead><tbody>${rows.map((r, i) => { const ex = sameVariety(r);
+    return `<tr data-ni="${i}"><td class="checker"><img src="${r.url}" alt=""></td><td><input data-k="name" value="${esc(r.name)}" placeholder="Variety name"></td><td><input data-k="code" value="${esc(r.code)}" placeholder="e.g. NCS-1012"></td>
+    <td>${r.bad ? `<span class="tag no">${esc(r.bad)}</span>` : !r.name.trim() ? '<span class="tag chk">Type a name</span>' : ex ? `<span class="tag ok">${ex.packshot ? 'Replaces image of' : 'Adds image to'} ${esc(ex.name)}</span>` : `<span class="tag ok">New ${esc(suCrop)} variety</span>`}${r.note ? ` <span class="tag chk">${esc(r.note)}</span>` : ''} <button type="button" class="btn sm ghost" data-nrm="${i}">×</button></td></tr>`; }).join('')}</tbody></table>
+    <div class="rv-act"><button class="btn primary" id="np-save">Save ${rows.filter((r) => !r.bad && r.name.trim()).length} ${esc(suCrop)} packet(s)</button><button class="btn ghost" id="np-cancel">Cancel</button><span class="muted" id="np-prog"></span></div>`;
+}
+$('#su-pk-new').addEventListener('input', (e) => { const tr = e.target.closest('tr[data-ni]'); if (!tr) return; SU.newPk[tr.dataset.ni][e.target.dataset.k] = e.target.value; });
+$('#su-pk-new').addEventListener('change', () => renderNewPk());
+$('#su-pk-new').addEventListener('click', async (e) => {
+  if (e.target.dataset.nrm != null) { SU.newPk.splice(Number(e.target.dataset.nrm), 1); renderNewPk(); return; }
+  if (e.target.id === 'np-cancel') { SU.newPk = []; renderNewPk(); return; }
+  if (e.target.id !== 'np-save') return;
+  const todo = SU.newPk.filter((r) => !r.bad && r.name.trim()); e.target.disabled = true; let n = 0;
+  try {
+    for (const r of todo) {
+      $('#np-prog').textContent = `Saving ${++n} of ${todo.length}…`;
+      let id = sameVariety(r)?.id;
+      if (!id) { id = (await api('/api/admin/products', { method: 'POST', json: { crop: suCrop, name: r.name.trim(), code: r.code.trim(), states: 'all' } })).id;
+        A.allProducts.push({ id, crop: suCrop, name: r.name.trim(), code: r.code.trim() || null, active: 1, states: [] }); }
+      const blob = await shrink(r.img, 1000);
+      await upload(`/api/admin/products/${id}/packshot`, new File([blob], (r.code || r.name).replace(/[^\w.-]+/g, '_') + '.png', { type: 'image/png' }));
+    }
+    toast(`${todo.length} ${suCrop} packet${todo.length > 1 ? 's' : ''} saved — MDOs see them on next open`); SU.newPk = []; renderNewPk(); loadSetup();
+  } catch (err) { toast(err.message, 6000); e.target.disabled = false; }
+});
+$('#su-pk-list').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-su-pkdel]'); if (!b) return; const p = A.allProducts.find((x) => String(x.id) === b.dataset.suPkdel);
+  if (!confirm(`Remove the packet image of ${p?.name}? MDOs will no longer see this packet.`)) return;
+  await api(`/api/admin/products/${b.dataset.suPkdel}/packshot`, { method: 'DELETE' }); toast('Packet image removed'); loadSetup();
+});
+
 // --- packets bulk: match file names to varieties
 function modelKey(name) { const t = String(name).replace(/\s*-\s*/g, '-').split(' ')[0]; const k = normK(t); return /\d/.test(k) && k.length >= 4 ? k : ''; }
 function matchProduct(fname) {
@@ -7518,26 +7797,34 @@ async function reviewPackets(files) {
   SU.pkRows = rows; renderPkReview();
 }
 function productOptions(sel) {
-  return '<option value="">Choose variety…</option>' + A.crops.map((c) => `<optgroup label="${esc(c.key)}">${A.allProducts.filter((p) => p.crop === c.key).map((p) => `<option value="${p.id}" ${String(p.id) === String(sel) ? 'selected' : ''}>${esc(p.name)}${p.code ? ' · ' + esc(p.code) : ''}${p.packshot ? ' (has image)' : ''}</option>`).join('')}</optgroup>`).join('');
+  return '<option value="">Choose variety…</option>' + `<option value="new" ${sel === 'new' ? 'selected' : ''}>+ New variety (not in the list)</option>` + A.crops.map((c) => `<optgroup label="${esc(c.key)}">${A.allProducts.filter((p) => p.crop === c.key).map((p) => `<option value="${p.id}" ${String(p.id) === String(sel) ? 'selected' : ''}>${esc(p.name)}${p.code ? ' · ' + esc(p.code) : ''}${p.packshot ? ' (has image)' : ''}</option>`).join('')}</optgroup>`).join('');
 }
 function renderPkReview() {
   const rows = SU.pkRows; if (!rows.length) { $('#su-pk-review').innerHTML = ''; return; }
-  const ok = (r) => r.id && !r.bad;
+  const ok = (r) => r.id && !r.bad && (r.id !== 'new' || (r.ncrop && String(r.nname || '').trim()));
   const counts = { ok: rows.filter((r) => r.id && r.how === 'ok').length, check: rows.filter((r) => r.id && r.how !== 'ok').length, none: rows.filter((r) => !r.id).length };
   $('#su-pk-review').innerHTML = `<p><b>${counts.ok} matched</b>${counts.check ? ` · <span class="tag chk">${counts.check} please check</span>` : ''}${counts.none ? ` · <span class="tag no">${counts.none} not matched — choose the variety</span>` : ''}</p>
     <div class="scroll"><table class="rv"><thead><tr><th></th><th>File</th><th>Variety</th><th>Status</th></tr></thead><tbody>${rows.map((r, i) => { const p = A.allProducts.find((x) => String(x.id) === String(r.id));
-      return `<tr data-i="${i}"><td class="checker"><img src="${r.url}" alt=""></td><td>${esc(r.file.name)}</td><td><select data-k="id">${productOptions(r.id)}</select></td>
-      <td>${r.bad ? `<span class="tag no">${esc(r.note)}</span>` : !r.id ? '<span class="tag no">Choose</span>' : r.how === 'ok' ? `<span class="tag ok">${p?.packshot ? 'Will replace' : 'Matched'}</span>` : '<span class="tag chk">Check</span>'}${r.note && !r.bad ? ` <span class="tag chk">${esc(r.note)}</span>` : ''}</td></tr>`; }).join('')}</tbody></table></div>
+      return `<tr data-i="${i}"><td class="checker"><img src="${r.url}" alt=""></td><td>${esc(r.file.name)}</td><td><select data-k="id">${productOptions(r.id)}</select>${r.id === 'new' ? `<div class="nv"><select data-k="ncrop"><option value="">Crop…</option>${A.crops.map((c) => `<option ${c.key === r.ncrop ? 'selected' : ''}>${esc(c.key)}</option>`).join('')}</select><input data-k="nname" placeholder="Variety name" value="${esc(r.nname || '')}"><input data-k="ncode" placeholder="Code (optional)" value="${esc(r.ncode || '')}"></div>` : ''}</td>
+      <td>${r.bad ? `<span class="tag no">${esc(r.note)}</span>` : !r.id ? '<span class="tag no">Choose</span>' : r.id === 'new' ? `<span class="tag ${ok(r) ? 'ok' : 'chk'}">${ok(r) ? 'New variety' : 'Choose crop + name'}</span>` : r.how === 'ok' ? `<span class="tag ok">${p?.packshot ? 'Will replace' : 'Matched'}</span>` : '<span class="tag chk">Check</span>'}${r.note && !r.bad ? ` <span class="tag chk">${esc(r.note)}</span>` : ''}</td></tr>`; }).join('')}</tbody></table></div>
     <div class="rv-act"><button class="btn primary" id="pk-save">Upload ${rows.filter(ok).length} image${rows.filter(ok).length === 1 ? '' : 's'}</button><button class="btn ghost" id="pk-cancel">Cancel</button><span class="muted" id="pk-prog"></span></div>`;
   $('#pk-save').disabled = !rows.some(ok);
 }
-$('#su-pk-review').addEventListener('change', (e) => { const tr = e.target.closest('tr[data-i]'); if (!tr) return; const r = SU.pkRows[tr.dataset.i]; r.id = e.target.value; r.how = 'ok'; renderPkReview(); });
+$('#su-pk-review').addEventListener('change', (e) => {
+  const tr = e.target.closest('tr[data-i]'); if (!tr) return; const r = SU.pkRows[tr.dataset.i], k = e.target.dataset.k;
+  r[k] = e.target.value; if (k === 'id') { r.how = 'ok'; if (r.id === 'new' && !r.nname) r.nname = r.file.name.replace(/\.[a-z0-9]+$/i, '').replace(/[_]+/g, ' ').trim(); }
+  renderPkReview();
+});
 $('#su-pk-review').addEventListener('click', async (e) => {
   if (e.target.id === 'pk-cancel') { SU.pkRows = []; renderPkReview(); }
   if (e.target.id !== 'pk-save') return;
-  const todo = SU.pkRows.filter((r) => r.id && !r.bad); e.target.disabled = true; let n = 0;
+  const todo = SU.pkRows.filter((r) => r.id && !r.bad && (r.id !== 'new' || (r.ncrop && String(r.nname || '').trim()))); e.target.disabled = true; let n = 0;
   for (const r of todo) {
     $('#pk-prog').textContent = `Uploading ${++n} of ${todo.length}…`;
+    if (r.id === 'new') { // add the variety first, then attach its packet
+      const c = await api('/api/admin/products', { method: 'POST', json: { crop: r.ncrop, name: r.nname.trim(), code: r.ncode || '' } });
+      r.id = c.id; A.allProducts.push({ id: c.id, crop: r.ncrop, name: r.nname.trim(), code: r.ncode || null, active: 1, states: [] });
+    }
     const p = A.allProducts.find((x) => String(x.id) === String(r.id));
     const blob = await shrink(r.img, 1000);
     await upload(`/api/admin/products/${r.id}/packshot`, new File([blob], (p.code || p.name) + '.png', { type: 'image/png' }));
