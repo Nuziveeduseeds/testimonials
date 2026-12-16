@@ -4067,14 +4067,21 @@ const loadImg = (src) => new Promise((res, rej) => { const i = new Image(); if (
     const py = redTop + Math.round(stripH * 0.04) - ph;
     x.save(); x.shadowColor = 'rgba(0,0,0,0.35)'; x.shadowBlur = Math.round(H * 0.012); x.shadowOffsetY = Math.round(H * 0.004);
     x.drawImage(packet, px, py, pw, ph); x.restore();
-    pk = { x: px, w: pw };
+    // the packet PNG usually has transparent space around the pouch: find where it really ends on the right
+    let vis = 1;
+    try {
+      const sc = document.createElement('canvas'), sw = 120, sh = Math.max(1, Math.round(120 / ar)); sc.width = sw; sc.height = sh;
+      const g2 = sc.getContext('2d'); g2.drawImage(packet, 0, 0, sw, sh); const d = g2.getImageData(0, 0, sw, sh).data;
+      outer: for (let c = sw - 1; c >= 0; c--) for (let r = 0; r < sh; r++) if (d[(r * sw + c) * 4 + 3] > 40) { vis = (c + 1) / sw; break outer; }
+    } catch {}
+    pk = { x: px, w: pw, right: px + Math.round(pw * vis) };
     }
     const comp = { W, H, cv, ctx, overlay: oc, logo, ticker: null, outroClip: null, t0: performance.now(), outro: null, orientation: o.orientation };
     const text = o.tickerText || '';
     if (text) {
       const L = o.orientation === 'landscape';
       // with a packet the strip starts at the packet's right edge, without one it runs the full width
-      comp.ticker = { text, barH: Math.round(H * (L ? 0.06 : 0.04)), redTop, font: L ? 38 : 40, speed: L ? 160 : 130, w: 0, x0: pk ? pk.x + pk.w - Math.round(W * 0.004) : 0 };
+      comp.ticker = { text, barH: Math.round(H * (L ? 0.06 : 0.04)), redTop, font: L ? 38 : 40, speed: L ? 160 : 130, w: 0, x0: pk ? pk.x + Math.round(pk.w / 2) : 0, tx0: pk ? pk.right : 0 };
       try { await document.fonts.load(`700 ${comp.ticker.font}px ${TICKER_FONT}`, text); } catch {}
       ctx.font = `700 ${comp.ticker.font}px ${TICKER_FONT}`; comp.ticker.w = ctx.measureText(text).width;
     }
@@ -4096,11 +4103,13 @@ const loadImg = (src) => new Promise((res, rej) => { const i = new Image(); if (
     const { W, ctx } = comp, y = t.redTop - t.barH, x0 = t.x0 || 0, sw = W - x0, pad = Math.round(t.font * 0.6);
     ctx.fillStyle = '#0B4EA2'; ctx.fillRect(x0, y, sw, t.barH);
     ctx.fillStyle = '#2F74CF'; ctx.fillRect(x0, y, sw, Math.max(2, t.barH * 0.06));
-    ctx.save(); ctx.beginPath(); ctx.rect(x0 + pad, y, sw - pad, t.barH); ctx.clip();
+    // the strip starts behind the packet (no gap); the text starts after the packet's visible edge
+    const tx0 = Math.max(x0, t.tx0 || 0) + pad;
+    ctx.save(); ctx.beginPath(); ctx.rect(tx0, y, W - tx0, t.barH); ctx.clip();
     ctx.font = `700 ${t.font}px ${TICKER_FONT}`; ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle';
     // always scrolls right → left inside the strip (never behind the packet)
     const cycle = t.w + 160, off = ((now - comp.t0 - (comp.pausedMs || 0)) / 1000 * t.speed) % cycle;
-    for (let x = W - off - Math.ceil(sw / cycle) * cycle; x < W; x += cycle) if (x + t.w > x0) ctx.fillText(t.text, x, y + t.barH / 2 + 1);
+    for (let x = W - off - Math.ceil(sw / cycle) * cycle; x < W; x += cycle) if (x + t.w > tx0) ctx.fillText(t.text, x, y + t.barH / 2 + 1);
     ctx.restore();
   }
   function drawLive(comp, src, sw, sh, now) {
