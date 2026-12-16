@@ -1,6 +1,6 @@
 // Offline app shell: the app opens with no signal; videos queue in the app and upload later.
 // Network first (so updates arrive), but never wait more than 4 s on a weak signal: the saved copy is used instead.
-const CACHE = 'nsl-pilot-v15';
+const CACHE = 'nsl-pilot-v16';
 const SHELL = ['./', './index.html', './config.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => e.waitUntil((async () => {
