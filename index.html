@@ -534,12 +534,13 @@ details.bulk{margin-top:14px}details.bulk summary{cursor:pointer;color:#555;font
     <p id="up-info"></p>
     <div class="up-grid">
       <label>1. Brand jacket<select id="up-lang"></select></label>
-      <label>2. Crop<select id="up-crop"></select></label>
+      <label>2. State<select id="up-state"></select></label>
+      <label>3. Crop<select id="up-crop"></select></label>
       <label class="span2">Video type <small id="up-vtype-hint" class="vt-hint"></small><select id="up-vtype"></select></label>
     </div>
-    <div class="up-sub">3. Seed packet</div>
+    <div class="up-sub">4. Seed packet</div>
     <div class="up-packs" id="up-packs" role="radiogroup" aria-label="Seed packet"></div>
-    <label class="up-tk"><input type="checkbox" id="up-tk"> 4. Farmer details strip <small id="up-tk-txt"></small></label>
+    <label class="up-tk"><input type="checkbox" id="up-tk"> 5. Farmer details strip <small id="up-tk-txt"></small></label>
     <div class="up-farmer" id="up-farmer" hidden>
       <input data-k="name" placeholder="Farmer name" aria-label="Farmer name">
       <input data-k="village" placeholder="Village" aria-label="Village">
@@ -792,10 +793,11 @@ details.bulk{margin-top:14px}details.bulk summary{cursor:pointer;color:#555;font
         <div class="crop-tabs" id="crop-tabs"></div>
         <div class="mx-bar">
           <input type="search" id="mx-q" placeholder="Search variety or code">
-          <button class="btn ghost sm" id="mx-crop-states">Set states for whole crop…</button>
+          <button type="button" class="btn ghost sm" id="mx-crop-states">States for this crop…</button>
+          <span class="muted small" id="mx-crop-st"></span>
           <form id="mx-add" class="mx-add"><input name="name" placeholder="New variety name" required><input name="code" placeholder="Product code"><button class="btn primary sm">Add variety</button></form>
         </div>
-        <table class="mx"><thead><tr><th>Packshot</th><th>Variety</th><th>Code</th><th>States</th><th>Active</th><th></th></tr></thead><tbody id="mx"></tbody></table>
+        <table class="mx"><thead><tr><th>Packshot</th><th>Variety</th><th>Code</th><th>Active</th><th></th></tr></thead><tbody id="mx"></tbody></table>
       </div>
       <div class="tabp" id="t-outro" hidden>
         <p class="muted">Without an uploaded outro, every video ends with the built-in 3-second outro: the Nuziveedu logo settling in on white with soft background music. Upload a 3-second MP4 to replace it.</p>
@@ -810,13 +812,13 @@ details.bulk{margin-top:14px}details.bulk summary{cursor:pointer;color:#555;font
       <header class="vh"><h1>MDO directory</h1><span class="muted" id="mdo-total"></span></header>
       <div class="card import">
         <div><h2>Bulk import roster (CSV)</h2>
-          <p class="muted">Columns: <code>mdo_id, name, mobile, district, state</code>. Existing IDs are updated; new IDs are added.</p></div>
+          <p class="muted">Needed columns: <code>mdo_id, mobile</code> (employee ID and phone). Optional: <code>name, district, state</code>. Existing IDs are updated; new IDs are added.</p></div>
         <div class="imp-act"><a class="btn ghost" id="tpl">Download template</a>
           <label class="btn primary">Choose CSV file<input type="file" id="csv" accept=".csv,text/csv" hidden></label></div>
         <div id="imp-res" class="imp-res"></div>
       </div>
       <form class="card add-mdo" id="add-mdo"><h2>Add one MDO</h2>
-        <div class="am-grid"><input name="mdo_id" placeholder="Employee ID" required><input name="name" placeholder="Name" required><input name="mobile" placeholder="Mobile number" inputmode="tel"><input name="district" placeholder="District"><select name="state"></select><button class="btn primary">Add MDO</button></div>
+        <div class="am-grid"><input name="mdo_id" placeholder="Employee ID" required><input name="mobile" placeholder="Mobile number (10 digits)" inputmode="tel" required><input name="name" placeholder="Name (optional)"><input name="district" placeholder="District (optional)"><select name="state"></select><button class="btn primary">Add MDO</button></div>
         <p class="err" id="am-err"></p></form>
       <input type="search" id="mdo-q" class="mdo-q" placeholder="Search ID, name, mobile, district or state">
       <div class="scroll"><table class="tbl stack"><thead><tr><th>MDO ID</th><th>Name</th><th>Mobile</th><th>District</th><th>State</th><th class="r">Videos</th><th class="r">Re-records</th><th>Last video</th><th>Active</th></tr></thead><tbody id="mdo-rows"></tbody></table></div>
@@ -976,7 +978,7 @@ const Local = (() => {
     for (const [l, o] of Object.entries(S.jackets)) { jackets[l] = {}; for (const [k, ref] of Object.entries(o)) jackets[l][k] = url(ref); }
     const outros = {}; for (const [k, ref] of Object.entries(S.outros || {})) outros[k] = url(ref);
     const products = S.products.filter((x) => x.active).map((p) => ({ id: p.id, crop: p.crop, name: p.name, code: p.code, packshot: url(p.packshot), states: p.states }));
-    return { version: Date.now(), qc: S.qc || null, states: S.states, crops: S.crops, languages: S.jacketNames || M.LANGUAGES, stateLanguage: M.STATE_LANGUAGE, products, jackets, outros, logo: url(S.logo) };
+    return { version: Date.now(), qc: S.qc || null, states: S.states, crops: S.crops, languages: S.jacketNames || M.LANGUAGES, cropStates: S.cropStates || M.DEFAULT_CROP_STATES, stateLanguage: M.STATE_LANGUAGE, products, jackets, outros, logo: url(S.logo) };
   }
   function parseCsv(t) {
     const rows = []; let row = [], cell = '', qt = false;
@@ -1109,6 +1111,12 @@ const Local = (() => {
       const b = await bootstrap();
       return { ...b, allProducts: S.products.map((p) => ({ ...p, packshot: url(p.packshot) })) };
     }],
+    ['PUT', /^\/api\/admin\/crop-states$/, async ({ body }) => {
+      await loadMaster(true); if (!S.crops.some((c) => c.key === body.crop)) bad(400, 'Unknown crop.');
+      S.cropStates = { ...(S.cropStates || M.DEFAULT_CROP_STATES) };
+      S.cropStates[body.crop] = (Array.isArray(body.states) ? body.states : []).filter((x) => S.states.includes(x));
+      await save(); return { ok: true };
+    }],
     ['POST', /^\/api\/admin\/products$/, async ({ body }) => {
       await loadMaster(true);
       if (!body.crop || !String(body.name || '').trim()) bad(400, 'Crop and variety name are required.');
@@ -1170,9 +1178,9 @@ const Local = (() => {
       return { total: mdos.length, rows };
     }],
     ['POST', /^\/api\/admin\/mdos$/, async ({ body }) => {
-      const id = String(body.mdo_id || '').trim(), name = String(body.name || '').trim(); if (!id || !name) bad(400, 'Employee ID and name are required.');
+      const id = String(body.mdo_id || '').trim(), name = String(body.name || '').trim() || id; if (!id) bad(400, 'Employee ID is required.');
       const mobile = String(body.mobile || '').replace(/\D/g, '').slice(-10) || null;
-      if (mobile && mobile.length !== 10) bad(400, 'Mobile number should have 10 digits.');
+      if (!mobile || mobile.length !== 10) bad(400, 'Enter a 10-digit mobile number.');
       if (mobile) { const c = ok(await sb.from('mdos').select('mdo_id').eq('mobile', mobile).neq('mdo_id', id).maybeSingle()); if (c) bad(400, `Mobile ${mobile} is already used by ${c.mdo_id}.`); }
       ok(await sb.from('mdos').upsert({ mdo_id: id, name, mobile, district: String(body.district || '').trim() || null, state: body.state || null, active: true, updated_at: new Date().toISOString() }));
       return { ok: true };
@@ -1182,16 +1190,19 @@ const Local = (() => {
       const rows = parseCsv(String(text || '').replace(/^﻿/, '')); if (rows.length < 2) bad(400, 'CSV needs a header row and at least one MDO.');
       const h = rows[0].map((s) => s.trim().toLowerCase().replace(/[^a-z]/g, '')); const ix = (...n) => h.findIndex((c) => n.includes(c));
       const ci = { id: ix('mdoid', 'employeeid', 'empid', 'id', 'mdocode'), name: ix('name', 'mdoname'), mobile: ix('mobile', 'mobilenumber', 'phone', 'mobileno'), district: ix('district', 'hq', 'headquarters'), state: ix('state') };
-      if (ci.id < 0 || ci.name < 0) bad(400, 'CSV must have mdo_id and name columns (mobile, district, state optional).');
-      const existing = ok(await sb.from('mdos').select('mdo_id,mobile')) || [];
+      if (ci.id < 0 || ci.mobile < 0) bad(400, 'CSV must have mdo_id (employee ID) and mobile columns. Name, district and state are optional.');
+      const existing = ok(await sb.from('mdos').select('mdo_id,mobile,name,district,state')) || [];
+      const exById = new Map(existing.map((m) => [m.mdo_id, m]));
       const byMobile = new Map(existing.filter((m) => m.mobile).map((m) => [m.mobile, m.mdo_id]));
       const g = (r, i) => (i >= 0 ? (r[i] || '').trim() : ''); const out = new Map(); const errors = [];
       rows.slice(1).forEach((r, k) => {
-        const id = g(r, ci.id), name = g(r, ci.name); if (!id || !name) return errors.push(`Row ${k + 2}: missing ID or name`);
-        const st = g(r, ci.state), state = S.states.find((s) => s.toLowerCase() === st.toLowerCase()) || st || null, mobile = g(r, ci.mobile).replace(/\D/g, '').slice(-10) || null;
+        const id = g(r, ci.id), ex = exById.get(id), name = g(r, ci.name) || ex?.name || id;
+        const st = g(r, ci.state), state = S.states.find((s) => s.toLowerCase() === st.toLowerCase()) || st || ex?.state || null, mobile = g(r, ci.mobile).replace(/\D/g, '').slice(-10) || null;
+        if (!id) return errors.push(`Row ${k + 2}: missing employee ID`);
+        if (!mobile || mobile.length !== 10) return errors.push(`Row ${k + 2}: mobile number missing or not 10 digits`);
         if (mobile && byMobile.has(mobile) && byMobile.get(mobile) !== id) return errors.push(`Row ${k + 2}: mobile already used by ${byMobile.get(mobile)}`);
         if (mobile) byMobile.set(mobile, id);
-        out.set(id, { mdo_id: id, name, mobile, district: g(r, ci.district) || null, state, active: true, updated_at: new Date().toISOString() });
+        out.set(id, { mdo_id: id, name, mobile, district: g(r, ci.district) || ex?.district || null, state, active: true, updated_at: new Date().toISOString() });
       });
       const list = [...out.values()];
       for (let i = 0; i < list.length; i += 500) ok(await sb.from('mdos').upsert(list.slice(i, i + 500)));
@@ -6478,10 +6489,10 @@ async function loadBoot() {
 // Order: logo, this state's language + Hindi jackets, this crop's packets, then the rest.
 const offlineUrls = () => {
   const b = S.boot; if (!b) return [];
-  const first = [b.stateLanguage?.[S.state], 'Hindi'].filter(Boolean), langs = [...first, ...Object.keys(b.jackets).filter((l) => !first.includes(l))];
+  const first = [S.prefLang, b.stateLanguage?.[S.mdo?.state], 'Hindi'].filter(Boolean), langs = [...first, ...Object.keys(b.jackets).filter((l) => !first.includes(l))];
   const urls = [b.logo];
   langs.forEach((l) => Object.values(b.jackets[l] || {}).forEach((u) => urls.push(u)));
-  const ps = b.products.filter((p) => p.packshot && p.states.includes(S.state)).sort((x, y) => (y.crop === S.crop) - (x.crop === S.crop));
+  const ps = b.products.filter((p) => p.packshot).sort((x, y) => (y.crop === S.crop) - (x.crop === S.crop));
   ps.forEach((p) => urls.push(p.packshot));
   Object.values(b.outros || {}).forEach((u) => urls.push(u));
   return [...new Set(urls.filter((u) => u && !/^(data|blob):/.test(u)))];
@@ -6553,25 +6564,28 @@ function logout() { S.token = null; LS.del('nsl.token'); LS.del('nsl.mdo'); Q.kv
 function enterSetup() {
   $('#who-name').textContent = S.mdo.name;
   $('#who-meta').textContent = [S.mdo.mdo_id, S.mdo.district, S.mdo.state].filter(Boolean).join(' · ');
-  const st = $('#sel-state');
-  st.innerHTML = S.boot.states.map((s) => `<option>${esc(s)}</option>`).join('');
-  if (!S.boot.states.includes(S.state)) S.state = S.mdo.state || S.boot.states[0];
+  const st = $('#sel-state'), states = S.boot.states || [];
+  st.innerHTML = '<option value="">Choose state</option>' + states.map((x) => `<option>${esc(x)}</option>`).join('');
+  if (!states.includes(S.state)) S.state = states.includes(S.mdo.state) ? S.mdo.state : '';
   st.value = S.state;
   $('#tk-on').checked = S.tickerOn; $('#tk-fields').hidden = !S.tickerOn;
   document.querySelectorAll('#tk-fields input').forEach((i) => (i.value = S.farmer[i.dataset.k] || ''));
   renderSetup(); refreshQueueBadge(); show('setup');
   checkOffline().then(() => navigator.onLine && warmAssets());
 }
-const productsFor = (state, crop) => S.boot.products.filter((p) => p.states.includes(state) && (!crop || p.crop === crop));
+// state decides which crops are listed; inside a crop every variety is shown
+const cropInState = (crop, state) => { const m = S.boot.cropStates?.[crop]; return !state || !m || !m.length || m.includes(state); };
+const productsFor = (state, crop) => S.boot.products.filter((p) => (!crop || p.crop === crop) && cropInState(p.crop, state));
+const videoState = () => S.state || (S.tickerOn && S.farmer?.state?.trim()) || S.mdo?.state || '';
 function renderSetup() {
   const b = S.boot;
-  // crops marketed in this state (the packet image is optional)
+  // crops grown in the chosen state that have varieties (the packet image is optional)
   const crops = b.crops.filter((c) => productsFor(S.state, c.key).length);
   const readyIn = (c) => productsFor(S.state, c).filter((p) => p.packshot);
   if (!crops.some((c) => c.key === S.crop)) S.crop = (crops.find((c) => readyIn(c.key).length) || crops[0])?.key || null;
   $('#crop-chips').innerHTML = crops.length
     ? crops.map((c) => `<button type="button" class="chip" data-crop="${esc(c.key)}" aria-pressed="${c.key === S.crop}">${esc(c.key)}</button>`).join('')
-    : '<div class="empty">No crops are listed for this state. You can still record — the video just won\'t name a crop.</div>';
+    : '<div class="empty">No crops are listed for this state yet. You can still record — the video just won\'t name a crop.</div>';
   const all = S.crop ? productsFor(S.state, S.crop).sort((a, z) => a.name.localeCompare(z.name)) : [];
   const list = all.filter((p) => p.packshot && avail(p.packshot));
   if (S.productId !== 'none' && !list.some((p) => p.id === S.productId)) S.productId = list[0]?.id ?? 'none';
@@ -6593,7 +6607,7 @@ function renderSetup() {
   // languages: only those with a jacket uploaded for this orientation
   const up = (l) => !!b.jackets[l]?.[S.orientation], has = (l) => !!jacketSrc(l, S.orientation);
   if (S.prefLang && has(S.prefLang)) S.language = S.prefLang; // the MDO's own choice comes back once its jacket is available
-  if (!has(S.language)) S.language = [b.stateLanguage[S.state], 'Hindi', ...b.languages].find((l) => l && has(l)) || null;
+  if (!has(S.language)) S.language = [b.stateLanguage[S.mdo?.state], 'Hindi', ...b.languages].find((l) => l && has(l)) || null;
   // jackets that are uploaded come first; extra jacket sets ("Asankheti · Telugu") are grouped under their set name
   const opt = (l) => `<option value="${esc(l)}" ${has(l) ? '' : 'disabled'}>${esc(l.split(' · ').pop())}${has(l) ? '' : up(l) ? ' — not saved on this phone (needs internet)' : ' — not uploaded yet'}</option>`;
   $('#sel-lang').innerHTML = groupJackets(b.languages.filter((l) => up(l) || l === 'Hindi'), opt);
@@ -6623,7 +6637,6 @@ async function updatePreview() {
     pv.innerHTML = ''; pv.appendChild(c);
   } catch (e) { if (seq === pvSeq) pv.innerHTML = `<p class="muted small" style="padding:12px">${esc(e.message)}</p>`; }
 }
-$('#sel-state').addEventListener('change', (e) => { S.state = e.target.value; renderSetup(); checkOffline().then(() => navigator.onLine && warmAssets()); });
 $('#crop-chips').addEventListener('click', (e) => { const c = e.target.closest('[data-crop]'); if (c) { S.crop = c.dataset.crop; renderSetup(); } });
 $('#packet-grid').addEventListener('click', (e) => { const c = e.target.closest('[data-pid]'); if (c) { S.productId = c.dataset.pid === 'none' ? 'none' : Number(c.dataset.pid); renderSetup(); } });
 function vtypeHint() { const t = qcCfg().types[S.vtype]; $('#vtype-hint').textContent = t?.hint ? 'QC checks: ' + t.hint : ''; $('#up-vtype-hint').textContent = t?.hint || ''; }
@@ -6848,7 +6861,7 @@ async function finishVideo(blob, type, codec, info) {
   const prod = S.boot.products.find((p) => p.id === (S.productId === 'none' ? S.varietyId : S.productId)) || { id: null, name: 'No packet', crop: S.crop || 'General' };
   const id = crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2);
   const meta = {
-    id, product_id: prod.id, variety: prod.name, crop: prod.crop, has_packet: S.productId !== 'none', state: S.state, language: S.language, orientation: S.orientation,
+    id, product_id: prod.id, variety: prod.name, crop: prod.crop, has_packet: S.productId !== 'none', state: videoState(), language: S.language, orientation: S.orientation,
     has_ticker: !!E.comp?.ticker, farmer: S.tickerOn ? { ...S.farmer } : {}, duration: Math.round(E.duration * 10) / 10,
     recorded_at: new Date().toISOString(), mime: type, codec, source: E.source || 'camera',
   };
@@ -6920,9 +6933,11 @@ $('#file-vid').addEventListener('change', async (e) => {
 function renderUpPanel() {
   const b = S.boot, has = (l) => !!jacketSrc(l, S.orientation);
   const langs = b.languages.filter(has);
-  if (!has(S.language)) S.language = [b.stateLanguage[S.state], 'Hindi', ...langs].find((l) => l && has(l)) || null;
+  if (!has(S.language)) S.language = [b.stateLanguage[S.mdo?.state], 'Hindi', ...langs].find((l) => l && has(l)) || null;
   $('#up-lang').innerHTML = langs.length ? groupJackets(langs, (l) => `<option value="${esc(l)}" ${l === S.language ? 'selected' : ''}>${esc(l.split(' · ').pop())}</option>`) : '<option value="">No jacket uploaded</option>';
+  $('#up-state').innerHTML = '<option value="">Choose state</option>' + (b.states || []).map((x) => `<option ${x === S.state ? 'selected' : ''}>${esc(x)}</option>`).join('');
   const crops = b.crops.filter((c) => productsFor(S.state, c.key).length);
+  if (!crops.some((c) => c.key === S.crop)) S.crop = crops[0]?.key || null;
   $('#up-crop').innerHTML = crops.map((c) => `<option ${c.key === S.crop ? 'selected' : ''}>${esc(c.key)}</option>`).join('') || '<option value="">—</option>';
   const list = S.crop ? productsFor(S.state, S.crop).filter((p) => p.packshot && avail(p.packshot)).sort((a, z) => a.name.localeCompare(z.name)) : [];
   $('#up-packs').innerHTML = `<button type="button" class="up-pk" role="radio" data-pid="none" aria-checked="${S.productId === 'none'}"><span class="none">No packet</span>Skip</button>`
@@ -6935,6 +6950,8 @@ function renderUpPanel() {
 }
 async function upChanged() { saveSetup(); renderSetup(); renderUpPanel(); try { await buildLayers(); } catch (e) { toast(e.message); } }
 $('#up-lang').addEventListener('change', (e) => { S.language = S.prefLang = e.target.value; upChanged(); });
+$('#sel-state').addEventListener('change', (e) => { S.state = e.target.value; S.productId = null; saveSetup(); renderSetup(); });
+$('#up-state').addEventListener('change', (e) => { S.state = e.target.value; S.productId = null; saveSetup(); upChanged(); });
 $('#up-crop').addEventListener('change', (e) => { S.crop = e.target.value; S.productId = null; upChanged(); });
 $('#up-packs').addEventListener('click', (e) => { const c = e.target.closest('[data-pid]'); if (!c) return; S.productId = c.dataset.pid === 'none' ? 'none' : Number(c.dataset.pid); upChanged(); });
 $('#up-tk').addEventListener('change', (e) => { S.tickerOn = e.target.checked; $('#tk-on').checked = S.tickerOn; $('#tk-fields').hidden = !S.tickerOn; upChanged(); });
@@ -7033,7 +7050,7 @@ function failDamaged() {
   const qc = E.qa?.finish({ duration: 0, width: upVideo.videoWidth, height: upVideo.videoHeight, decodeError: true }) || null; E.qa = null;
   E.wake?.release?.().catch(() => {}); E.wake = null; cancelAnimationFrame(E.raf);
   const meta = { id: 'damaged', source: 'upload', recorded_at: new Date().toISOString(), variety: 'video', qc, qc_status: 'rerecord',
-    video_type: S.vtype, state: S.state, crop: S.crop, language: S.language, duration: 0 };
+    video_type: S.vtype, state: videoState(), crop: S.crop, language: S.language, duration: 0 };
   resetCamUi(); showResult({ id: 'damaged', meta, blob: new Blob([], { type: 'video/mp4' }) });
   logReject(meta);
 }
@@ -7522,27 +7539,32 @@ $('#jk').addEventListener('click', async (e) => {
 function renderMatrix() {
   const cnt = (c) => A.allProducts.filter((p) => p.crop === c).length;
   $('#crop-tabs').innerHTML = A.crops.map((c) => `<button data-crop="${esc(c.key)}" aria-pressed="${c.key === mxCrop}">${esc(c.key)}<small>${cnt(c.key)}</small></button>`).join('');
+  const cs = A.cropStates?.[mxCrop] || [];
+  $('#mx-crop-st').textContent = cs.length ? `MDOs see ${mxCrop} in: ${cs.join(', ')}` : `MDOs see ${mxCrop} in every state`;
   const q = $('#mx-q').value.trim().toLowerCase();
   const rows = A.allProducts.filter((p) => p.crop === mxCrop && (!q || p.name.toLowerCase().includes(q) || (p.code || '').toLowerCase().includes(q)));
   $('#mx').innerHTML = rows.length ? rows.map((p) => `<tr data-id="${p.id}">
     <td><div class="pk checker" data-pk title="Upload transparent PNG packshot">${p.packshot ? `<img src="${esc(p.packshot)}" alt="">` : 'Upload<br>PNG'}</div></td>
     <td><input class="nm" value="${esc(p.name)}" data-f="name" aria-label="Variety name"></td>
     <td><input class="code" value="${esc(p.code || '')}" data-f="code" aria-label="Product code"></td>
-    <td><button class="stchips" data-st>${p.states.length ? (p.states.length > 4 ? p.states.slice(0, 3).map((s) => `<span>${esc(s)}</span>`).join('') + `<span>+${p.states.length - 3} more</span>` : p.states.map((s) => `<span>${esc(s)}</span>`).join('')) : '<span class="none">No states — hidden from MDOs</span>'}</button></td>
     <td><input type="checkbox" class="tog" data-act ${p.active ? 'checked' : ''} aria-label="Active"></td>
     <td>${p.packshot ? '<button class="btn sm ghost" data-pkdel>Remove PNG</button> ' : ''}<button class="btn sm ghost" data-del>Delete</button></td></tr>`).join('')
-    : `<tr><td colspan="6"><div class="empty">${mxCrop === 'Mustard' && !q ? 'No Mustard varieties yet. Add the first one above, then upload its packshot.' : 'No varieties match.'}</div></td></tr>`;
+    : `<tr><td colspan="5"><div class="empty">${mxCrop === 'Mustard' && !q ? 'No Mustard varieties yet. Add the first one above, then upload its packshot.' : 'No varieties match.'}</div></td></tr>`;
 }
 $('#crop-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-crop]'); if (b) { mxCrop = b.dataset.crop; renderMatrix(); } });
 $('#mx-q').addEventListener('input', renderMatrix);
 $('#mx-add').addEventListener('submit', async (e) => {
   e.preventDefault(); const f = e.target;
   await api('/api/admin/products', { method: 'POST', json: { crop: mxCrop, name: f.name.value, code: f.code.value } });
-  f.reset(); toast('Variety added and mapped to the crop\'s default states'); loadAssets();
+  f.reset(); toast('Variety added — all MDOs can now pick it'); loadAssets();
 });
 const stateForm = (sel) => `<p class="muted">MDOs in these states will see this packet.</p><div class="row"><button type="button" class="btn sm ghost" onclick="document.querySelectorAll('#dlg .st-grid input').forEach(i=>i.checked=true)">Select all</button> <button type="button" class="btn sm ghost" onclick="document.querySelectorAll('#dlg .st-grid input').forEach(i=>i.checked=false)">Clear</button></div>
   <div class="st-grid">${A.states.map((s) => `<label class="chk"><input type="checkbox" value="${esc(s)}" ${sel.includes(s) ? 'checked' : ''}> ${esc(s)}</label>`).join('')}</div>`;
 const readStates = () => $$('#dlg .st-grid input:checked').map((i) => i.value);
+$('#mx-crop-states').addEventListener('click', async () => {
+  const st = await ask(`States for ${mxCrop}`, stateForm(A.cropStates?.[mxCrop] || []).replace('MDOs in these states will see this packet.', `MDOs who choose these states will see ${mxCrop} and all its varieties. Leave all unticked to show it in every state.`), readStates, 'Save'); if (!st) return;
+  try { await api('/api/admin/crop-states', { method: 'PUT', json: { crop: mxCrop, states: st } }); toast(`${mxCrop}: states saved`); loadAssets(); } catch (err) { toast(err.message, 5000); }
+});
 $('#mx').addEventListener('click', async (e) => {
   const tr = e.target.closest('tr[data-id]'); if (!tr) return; const id = tr.dataset.id; const p = A.allProducts.find((x) => String(x.id) === id);
   if (e.target.closest('[data-st]')) {
@@ -7570,13 +7592,7 @@ $('#mx').addEventListener('change', async (e) => {
   if (e.target.dataset.f) { await api('/api/admin/products/' + id, { method: 'PUT', json: { [e.target.dataset.f]: e.target.value } }); toast('Saved'); }
   if (e.target.hasAttribute('data-act')) { await api('/api/admin/products/' + id, { method: 'PUT', json: { active: e.target.checked } }); toast(e.target.checked ? 'Variety active' : 'Variety hidden from MDOs'); }
 });
-$('#mx-crop-states').addEventListener('click', async () => {
-  const ps = A.allProducts.filter((p) => p.crop === mxCrop); if (!ps.length) return toast('Add a variety first');
-  const union = [...new Set(ps.flatMap((p) => p.states))];
-  const st = await ask(`States for every ${mxCrop} variety`, stateForm(union) + `<p class="muted">This replaces the state list of all ${ps.length} ${mxCrop} varieties.</p>`, readStates, 'Apply to all'); if (!st) return;
-  for (const p of ps) await api('/api/admin/products/' + p.id, { method: 'PUT', json: { states: st } });
-  toast(`Updated ${ps.length} varieties`); loadAssets();
-});
+
 function shrink(img, max) {
   const s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
   const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
@@ -7602,7 +7618,7 @@ $('#logo-box').addEventListener('click', async (e) => { if (e.target.id !== 'log
 let mT;
 $('#mdo-q').addEventListener('input', () => { clearTimeout(mT); mT = setTimeout(loadMdos, 250); });
 async function loadMdos() {
-  const sf = $('#add-mdo').state; if (sf && !sf.options.length) sf.innerHTML = '<option value="">State</option>' + F.states.map((x) => `<option>${esc(x)}</option>`).join('');
+  const sf = $('#add-mdo').state; if (sf && !sf.options.length) sf.innerHTML = '<option value="">State (optional)</option>' + F.states.map((x) => `<option>${esc(x)}</option>`).join('');
   const r = await api('/api/admin/mdos?q=' + encodeURIComponent($('#mdo-q').value.trim()));
   $('#mdo-total').textContent = `${fmtN(r.total)} MDOs on roster`;
   $('#mdo-rows').innerHTML = r.rows.length ? r.rows.map((m) => `<tr><td>${esc(m.mdo_id)}</td><td>${esc(m.name)}</td><td>${esc(m.mobile || '')}</td><td>${esc(m.district || '')}</td><td>${esc(m.state || '')}</td>
@@ -7611,7 +7627,7 @@ async function loadMdos() {
     : '<tr><td colspan="9"><div class="empty">No MDOs found.</div></td></tr>';
 }
 $('#mdo-rows').addEventListener('change', async (e) => { const id = e.target.dataset.mdo; if (!id) return; await api('/api/admin/mdos/' + encodeURIComponent(id), { method: 'PUT', json: { active: e.target.checked } }); toast(e.target.checked ? 'MDO activated' : 'MDO deactivated — cannot log in'); });
-$('#tpl').href = '#mdos'; $('#tpl').addEventListener('click', (e) => { e.preventDefault(); Local.download(new Blob(['﻿mdo_id,name,mobile,district,state\r\nMDO2001,Example Name,9000000001,Guntur,Andhra Pradesh\r\n'], { type: 'text/csv' }), 'MDO_roster_template.csv'); });
+$('#tpl').href = '#mdos'; $('#tpl').addEventListener('click', (e) => { e.preventDefault(); Local.download(new Blob(['﻿mdo_id,mobile,name,district,state\r\nMDO2001,9000000001,,,\r\n'], { type: 'text/csv' }), 'MDO_roster_template.csv'); });
 $('#csv').addEventListener('change', async (e) => {
   const f = e.target.files[0]; if (!f) return; e.target.value = '';
   try {
@@ -7927,10 +7943,10 @@ function renderTestForm() {
   const keep = { mdo: tf.mdo.value, state: tf.state.value, crop: tf.crop.value, product: tf.product.value, language: tf.language.value };
   const mdos = SU.mdos.rows.filter((m) => m.active);
   tf.mdo.innerHTML = mdos.map((m) => opt(m.mdo_id, `${m.name} (${m.mdo_id})`, keep.mdo)).join('') || '<option value="">No active MDO</option>';
-  const act = A.allProducts.filter((p) => p.active && p.states.length);
+  const act = A.allProducts.filter((p) => p.active);
   const mdoState = mdos.find((m) => m.mdo_id === tf.mdo.value)?.state;
   tf.state.innerHTML = A.states.map((s) => opt(s, s, keep.state || mdoState)).join('');
-  const inState = act.filter((p) => p.states.includes(tf.state.value));
+  const inState = act;   // packets are not limited by state
   const crops = [...new Set(inState.map((p) => p.crop))];
   const firstReady = inState.find((p) => p.packshot)?.crop;
   tf.crop.innerHTML = crops.map((c) => opt(c, c, keep.crop || firstReady)).join('') || '<option value="">—</option>';
