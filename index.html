@@ -241,6 +241,7 @@ input:focus,select:focus,button:focus-visible,a:focus-visible{outline:3px solid 
 .btn.primary{background:var(--red);color:#fff}.btn.primary:hover{background:var(--deep)}
 .btn.ghost{background:#fff;border-color:var(--line)}.btn.ghost:hover{border-color:#cfc6bd}
 .btn.ok{background:#DFF3E6;color:var(--green)}.btn.no{background:#FDE2E3;color:var(--red)}.btn.star{background:#FBF0D9;color:#8A5A00}
+.btn.del{background:#fff;color:#B3261E;border:1.5px solid #F2B8B5}.btn.del:hover{background:#FDE2E3}
 .btn[disabled]{opacity:.45;cursor:not-allowed}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
@@ -784,6 +785,7 @@ details.bulk{margin-top:14px}details.bulk summary{cursor:pointer;color:#555;font
           <button class="btn sm star" data-bulk="Featured">★ Feature</button>
           <button class="btn sm no" data-bulk="Rejected">Reject</button>
           <button class="btn sm ghost" data-bulk="Pending">Back to pending</button>
+          <button class="btn sm del" id="bulk-del" disabled>🗑 Delete</button>
         </div>
         <span class="muted" id="res-count"></span>
       </div>
@@ -890,6 +892,7 @@ details.bulk{margin-top:14px}details.bulk summary{cursor:pointer;color:#555;font
         <select id="vm-reason-pick"><option value="">Choose a reason…</option><option>Poor audio</option><option>Shaky or blurred video</option><option>Farmer face hidden by overlay</option><option>Wrong product / packet</option><option>Off-topic or incomplete testimonial</option><option>Consent not confirmed</option></select>
         <input id="vm-reason" placeholder="Or type a reason"><button class="btn no" id="vm-reject-go">Confirm rejection</button></div>
       <div class="vm-nav"><button class="btn ghost sm" id="vm-prev">← Previous</button><a class="btn ghost sm" id="vm-dl" download>Download MP4</a><button class="btn ghost sm" id="vm-next">Next →</button></div>
+      <button class="btn sm del" id="vm-del" style="margin-top:10px">🗑 Delete this video</button>
     </div>
   </div>
 </div></div>
@@ -7477,8 +7480,19 @@ function renderGallery() {
     : '<div class="empty">No videos match these filters.</div>';
   $('#sel-count').textContent = SEL.size ? `${SEL.size} selected` : 'Select all';
   $('#sel-all').checked = VIDS.length > 0 && VIDS.every((v) => SEL.has(v.id));
-  $$('[data-bulk]').forEach((b) => (b.disabled = !SEL.size));
+  $$('[data-bulk]').forEach((b) => (b.disabled = !SEL.size)); $('#bulk-del').disabled = !SEL.size;
 }
+// permanent delete: removes the video file and thumbnail from cloud storage (frees space) and the record
+async function deleteVideos(ids) {
+  const n = ids.length;
+  const ok = await ask(`Delete ${n} video${n > 1 ? 's' : ''}?`, `<p>The video${n > 1 ? 's' : ''} will be <b>permanently deleted</b> from the cloud and the dashboard. This frees storage space but <b>cannot be undone</b>.</p><p class="muted small">Tip: download anything you want to keep first (Download ZIP).</p>`, () => true, `Delete ${n}`);
+  if (!ok) return false;
+  let done = 0, fail = 0;
+  for (const id of ids) { try { await api('/api/admin/videos/' + encodeURIComponent(id), { method: 'DELETE' }); done++; SEL.delete(id); toast(`Deleting… ${done} of ${n}`); } catch { fail++; } }
+  toast(fail ? `${done} deleted, ${fail} could not be deleted — try again` : `${done} video${done > 1 ? 's' : ''} deleted`, 5000);
+  loadVideos(true); refreshPending(); updateExports(); return true;
+}
+$('#bulk-del').addEventListener('click', () => deleteVideos([...SEL]));
 function updateExports() {
   const p = qs(); if (SEL.size) p.set('ids', [...SEL].join(','));
   EXP.csv = qs(); EXP.zip = p;
@@ -7502,6 +7516,7 @@ $$('[data-bulk]').forEach((b) => b.addEventListener('click', async () => {
 
 // modal
 let cur = -1;
+$('#vm-del').addEventListener('click', async () => { const v = VIDS[cur]; if (!v) return; if (await deleteVideos([v.id])) $('#vm').hidden = true; });
 function openVideo(i) {
   cur = i; const v = VIDS[i]; if (!v) return;
   $('#vm').hidden = false; $('#vm-reject').hidden = true; $('#vm-reason').value = ''; $('#vm-reason-pick').value = '';
