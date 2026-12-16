@@ -107,6 +107,14 @@ input:focus,select:focus,button:focus-visible{outline:3px solid #F6B7BB;outline-
 .rec-btn span{width:58px;height:58px;border-radius:50%;background:#ff2d2d;transition:.2s}
 .rec-btn.on span{width:30px;height:30px;border-radius:6px}
 .rec-btn[disabled]{opacity:.4}
+.rec-row{display:flex;align-items:center;gap:22px}
+.rec-side{width:56px;display:grid;place-items:center}
+@media (orientation:landscape){.rec-row{flex-direction:column-reverse;gap:14px}}
+.pause-btn{width:56px;height:56px;border-radius:50%;border:3px solid #fff;background:rgba(0,0,0,.45);display:grid;place-items:center;cursor:pointer}
+.pause-btn i{width:18px;height:20px;border-left:6px solid #fff;border-right:6px solid #fff}
+.pause-btn.paused i{width:0;height:0;border:0;border-left:18px solid #fff;border-top:11px solid transparent;border-bottom:11px solid transparent;margin-left:5px}
+#rec-time.paused b{animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.25}}
 .tilt{position:absolute;top:calc(64px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:10px;align-items:center;background:rgba(0,0,0,.7);color:#fff;border:0;border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;max-width:92vw;cursor:pointer}
 .tilt span{opacity:.7}
 .top-r{display:flex;gap:8px}
@@ -190,6 +198,31 @@ input:focus,select:focus,button:focus-visible{outline:3px solid #F6B7BB;outline-
 .tl-chips button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font:inherit;font-size:15px;min-height:36px;cursor:pointer}
 .tl-chips button.on{border-color:#1E8E4E;background:#F2FBF5;font-weight:600}
 .up-farmer .tl-chips{grid-column:1/-1}
+
+/* seed packet list */
+.pk-list{display:flex;flex-direction:column;gap:8px}
+.pk-search{width:100%;font:inherit;font-size:16px;padding:11px 12px;border:1.5px solid var(--line);border-radius:12px;background:#fff}
+.pk-rows{display:flex;flex-direction:column;gap:6px;max-height:340px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.pkr{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:2px solid var(--line);background:#fff;border-radius:12px;padding:6px 10px 6px 6px;font:inherit;cursor:pointer;color:inherit}
+.pkr[hidden]{display:none}
+.pkr img,.pkr .noimg{flex:none;width:48px;height:56px;object-fit:contain;border-radius:6px}
+.pkr .noimg{display:grid;place-items:center;background:#f4f0ec;font-size:9.5px;line-height:1.15;color:var(--mute);text-align:center}
+.pkr .noimg.dash{background:none;border:1.5px dashed #cfc6bd;font-size:11px}
+.pkt{flex:1;display:flex;flex-direction:column;min-width:0}
+.pkt b{font-size:15px;line-height:1.25}
+.pkt small{font-size:12px;color:var(--mute)}
+.pkt em{font-style:normal;font-size:10.5px;font-weight:700;color:#2E7D32;text-transform:uppercase;letter-spacing:.03em}
+.pkr .tick{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid #cfc6bd}
+.pkr[aria-checked=true]{border-color:var(--red);box-shadow:0 0 0 3px #F6B7BB}
+.pkr[aria-checked=true] .tick{border-color:var(--red);background:var(--red) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='white' stroke-width='3'/%3E%3C/svg%3E") center/16px no-repeat}
+.pk-none-found{margin:0;font-size:13px;color:var(--mute)}
+.pk-list.dark .pkr{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.22);color:#fff}
+.pk-list.dark .pkt small{color:rgba(255,255,255,.7)}
+.pk-list.dark .pkt em{color:#8fdc95}
+.pk-list.dark .pkr .noimg{background:rgba(255,255,255,.12);color:rgba(255,255,255,.75)}
+.pk-list.dark .pk-search{background:rgba(255,255,255,.95)}
+.pk-list.dark .pk-rows{max-height:230px}
+.pk-list.dark .pk-none-found{color:rgba(255,255,255,.75)}
 
 </style>
 <style id="css-admin" media="not all">
@@ -473,7 +506,7 @@ details.bulk{margin-top:14px}details.bulk summary{cursor:pointer;color:#555;font
     <div class="step">
       <h2><span class="n">2</span> Seed packet <small class="muted">(optional)</small></h2>
       <p class="muted small" id="packet-hint"></p>
-      <div id="packet-grid" class="packets"></div>
+      <div id="packet-grid"></div>
       <div id="variety-pick" hidden><label for="sel-variety">Variety <small class="muted">(optional, for records)</small></label><select id="sel-variety"></select></div>
     </div>
 
@@ -525,7 +558,11 @@ details.bulk{margin-top:14px}details.bulk summary{cursor:pointer;color:#555;font
     <span class="top-r"><button class="icon-btn" id="guide-tog" aria-pressed="true" aria-label="Show or hide face outline">◌</button><button class="icon-btn" id="cam-flip" aria-label="Switch camera">⟲</button></span>
   </div>
   <div class="cam-ctrl">
-    <button class="rec-btn" id="rec-btn" aria-label="Start recording"><span></span></button>
+    <div class="rec-row">
+      <span class="rec-side"></span>
+      <button class="rec-btn" id="rec-btn" aria-label="Start recording"><span></span></button>
+      <span class="rec-side"><button class="pause-btn" id="rec-pause" aria-label="Pause recording" hidden><i></i></button></span>
+    </div>
     <small id="rec-hint">Frame the farmer in the outline</small>
   </div>
   <button class="tilt" id="tilt" hidden><b id="tilt-msg"></b><span>✕</span></button>
@@ -539,7 +576,7 @@ details.bulk{margin-top:14px}details.bulk summary{cursor:pointer;color:#555;font
       <label class="span2">Video type <small id="up-vtype-hint" class="vt-hint"></small><select id="up-vtype"></select></label>
     </div>
     <div class="up-sub">4. Seed packet</div>
-    <div class="up-packs" id="up-packs" role="radiogroup" aria-label="Seed packet"></div>
+    <div id="up-packs" role="radiogroup" aria-label="Seed packet"></div>
     <label class="up-tk"><input type="checkbox" id="up-tk"> 5. Farmer details strip <small id="up-tk-txt"></small></label>
     <div class="up-farmer" id="up-farmer" hidden>
       <input data-k="name" placeholder="Farmer name" aria-label="Farmer name">
@@ -4002,27 +4039,27 @@ const loadImg = (src) => new Promise((res, rej) => { const i = new Image(); if (
     const col = x.getImageData(Math.round(W * 0.30), 0, 1, H).data;
     let redTop = Math.round(H * 0.87);
     for (let y = H - 1; y > H * 0.6; y--) { if (col[y * 4 + 3] < 128) { redTop = y + 1; break; } }
+    let pk = null;
     if (packet) { // optional layer 4
-    // Seed packet sits inside the light-red left segment of the bottom strip (like the brand reference),
-    // sized from the strip itself so it looks part of the design, not pasted on.
-    const stripH = H - redTop;
-    const row = x.getImageData(0, H - 3, W, 1).data, base = [row[20], row[21], row[22]];
-    let segW = Math.round(W * 0.18);
-    for (let i = 10; i < W * 0.5; i++) { const k = i * 4; if (Math.abs(row[k] - base[0]) + Math.abs(row[k + 1] - base[1]) + Math.abs(row[k + 2] - base[2]) > 60) { segW = i; break; } }
+    // Sized like the brand reference: bottom-left, standing on the red strip, overlapping the blue strip.
+    // Landscape ≈ 28% of the frame height, portrait ≈ 13% of the height (≈18% of the width).
+    const L = o.orientation === 'landscape', stripH = H - redTop;
     const ar = packet.naturalWidth / packet.naturalHeight;
-    let ph = Math.round(stripH * (o.orientation === 'landscape' ? 1.75 : 1.95));
-    let pw = Math.round(ph * ar);
-    if (pw > segW * 0.8) { pw = Math.round(segW * 0.8); ph = Math.round(pw / ar); }
-    const px = Math.max(Math.round(W * 0.012), Math.round((segW - pw) / 2) - Math.round(segW * 0.08));
-    const py = H - ph - Math.round(stripH * 0.12);
+    let ph = Math.round(H * (L ? 0.28 : 0.13)), pw = Math.round(ph * ar);
+    const maxW = Math.round(W * (L ? 0.16 : 0.22));
+    if (pw > maxW) { pw = maxW; ph = Math.round(pw / ar); }
+    const px = Math.round(W * (L ? 0.056 : 0.036));
+    const py = redTop + Math.round(stripH * 0.04) - ph;
     x.save(); x.shadowColor = 'rgba(0,0,0,0.35)'; x.shadowBlur = Math.round(H * 0.012); x.shadowOffsetY = Math.round(H * 0.004);
     x.drawImage(packet, px, py, pw, ph); x.restore();
+    pk = { x: px, w: pw };
     }
     const comp = { W, H, cv, ctx, overlay: oc, logo, ticker: null, outroClip: null, t0: performance.now(), outro: null, orientation: o.orientation };
     const text = o.tickerText || '';
     if (text) {
       const L = o.orientation === 'landscape';
-      comp.ticker = { text, barH: Math.round(H * (L ? 0.06 : 0.033)), redTop, font: L ? 38 : 34, speed: L ? 160 : 130, w: 0 };
+      // with a packet the strip starts at the packet's right edge, without one it runs the full width
+      comp.ticker = { text, barH: Math.round(H * (L ? 0.06 : 0.04)), redTop, font: L ? 38 : 40, speed: L ? 160 : 130, w: 0, x0: pk ? pk.x + pk.w - Math.round(W * 0.004) : 0 };
       try { await document.fonts.load(`700 ${comp.ticker.font}px ${TICKER_FONT}`, text); } catch {}
       ctx.font = `700 ${comp.ticker.font}px ${TICKER_FONT}`; comp.ticker.w = ctx.measureText(text).width;
     }
@@ -4041,13 +4078,14 @@ const loadImg = (src) => new Promise((res, rej) => { const i = new Image(); if (
   }
   function drawTicker(comp, now) {
     const t = comp.ticker; if (!t) return;
-    const { W, ctx } = comp, y = t.redTop - t.barH;
-    ctx.fillStyle = '#0B4EA2'; ctx.fillRect(0, y, W, t.barH);
-    ctx.fillStyle = '#2F74CF'; ctx.fillRect(0, y, W, Math.max(2, t.barH * 0.06));
-    ctx.save(); ctx.beginPath(); ctx.rect(0, y, W, t.barH); ctx.clip();
+    const { W, ctx } = comp, y = t.redTop - t.barH, x0 = t.x0 || 0, sw = W - x0, pad = Math.round(t.font * 0.6);
+    ctx.fillStyle = '#0B4EA2'; ctx.fillRect(x0, y, sw, t.barH);
+    ctx.fillStyle = '#2F74CF'; ctx.fillRect(x0, y, sw, Math.max(2, t.barH * 0.06));
+    ctx.save(); ctx.beginPath(); ctx.rect(x0 + pad, y, sw - pad, t.barH); ctx.clip();
     ctx.font = `700 ${t.font}px ${TICKER_FONT}`; ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle';
-    const cycle = t.w + 160, off = ((now - comp.t0) / 1000 * t.speed) % cycle;
-    for (let x = W - off - Math.ceil(W / cycle) * cycle; x < W; x += cycle) if (x + t.w > 0) ctx.fillText(t.text, x, y + t.barH / 2 + 1);
+    // always scrolls right → left inside the strip (never behind the packet)
+    const cycle = t.w + 160, off = ((now - comp.t0 - (comp.pausedMs || 0)) / 1000 * t.speed) % cycle;
+    for (let x = W - off - Math.ceil(sw / cycle) * cycle; x < W; x += cycle) if (x + t.w > x0) ctx.fillText(t.text, x, y + t.barH / 2 + 1);
     ctx.restore();
   }
   function drawLive(comp, src, sw, sh, now) {
@@ -6558,6 +6596,29 @@ function jacketSrc(l, o) {
   return l === 'Hindi' ? builtinJacket(o) : null;
 }
 function hydrateImgs(root) { root.querySelectorAll('img[data-asset]').forEach(async (i) => { const u = i.dataset.asset; i.removeAttribute('data-asset'); i.src = await L(u); }); }
+// ---------------- seed packet list (search + small photo) ----------------
+const recentPk = () => LS.get('nsl.recentPk') || [];
+function notePk(id) { if (typeof id === 'number') LS.set('nsl.recentPk', [id, ...recentPk().filter((x) => x !== id)].slice(0, 8)); }
+function pkList(box, all, cls) {
+  const rec = recentPk(), rank = (p) => { const i = rec.indexOf(p.id); return i < 0 ? 99 : i; };
+  const rows = [...all].sort((a, z) => rank(a) - rank(z) || a.name.localeCompare(z.name));
+  const code = (p) => (p.code && !p.name.toUpperCase().includes(p.code.toUpperCase()) ? p.code : '');
+  const thumb = (p) => (p.packshot && avail(p.packshot) ? `<img data-asset="${esc(p.packshot)}" alt="">` : `<span class="noimg">${p.packshot ? 'Not saved<br>offline' : 'No image<br>yet'}</span>`);
+  const row = (p) => `<button type="button" class="pkr" role="radio" data-pid="${p.id}" aria-checked="${p.id === S.productId}" data-q="${esc((p.name + ' ' + (p.code || '')).toLowerCase())}">
+      ${thumb(p)}<span class="pkt"><b>${esc(p.name)}</b>${code(p) ? `<small>${esc(code(p))}</small>` : ''}${rank(p) < 99 ? '<em>Recent</em>' : ''}</span><i class="tick"></i></button>`;
+  if (!box.querySelector('.pk-search')) box.innerHTML = '<input type="search" class="pk-search" placeholder="Search variety name or code" autocomplete="off"><div class="pk-rows"></div><p class="pk-none-found" hidden>No variety matches. Check the spelling or choose the crop again.</p>';
+  const inp = box.querySelector('.pk-search'); inp.hidden = rows.length < 6; if (inp.hidden) inp.value = '';
+  box.querySelector('.pk-rows').innerHTML = `<button type="button" class="pkr" role="radio" data-pid="none" data-q="" aria-checked="${S.productId === 'none'}"><span class="noimg dash">No<br>packet</span><span class="pkt"><b>Skip</b><small>Record without a packet on the video</small></span><i class="tick"></i></button>`
+    + rows.map(row).join('');
+  box.classList.add('pk-list'); if (cls) box.classList.add(cls);
+  hydrateImgs(box); pkFilter(box);
+}
+function pkFilter(box) {
+  const q = box.querySelector('.pk-search').value.trim().toLowerCase();
+  let n = 0; box.querySelectorAll('.pkr').forEach((r) => { const show = !q || r.dataset.pid === 'none' || r.dataset.q.includes(q); r.hidden = !show; if (show && r.dataset.pid !== 'none') n++; });
+  box.querySelector('.pk-none-found').hidden = !q || n > 0;
+}
+document.addEventListener('input', (e) => { if (e.target.classList?.contains('pk-search')) pkFilter(e.target.closest('.pk-list')); });
 function logout() { S.token = null; LS.del('nsl.token'); LS.del('nsl.mdo'); Q.kvSet('token', null); show('login'); }
 
 // ---------------- setup screen ----------------
@@ -6588,16 +6649,12 @@ function renderSetup() {
     : '<div class="empty">No crops are listed for this state yet. You can still record — the video just won\'t name a crop.</div>';
   const all = S.crop ? productsFor(S.state, S.crop).sort((a, z) => a.name.localeCompare(z.name)) : [];
   const list = all.filter((p) => p.packshot && avail(p.packshot));
-  if (S.productId !== 'none' && !list.some((p) => p.id === S.productId)) S.productId = list[0]?.id ?? 'none';
-  $('#packet-grid').innerHTML = `<button type="button" class="pk none" data-pid="none" aria-pressed="${S.productId === 'none'}"><div class="ph">No packet<br>on video</div><span>Skip</span></button>`
-    + list.map((p) => `<button type="button" class="pk" data-pid="${p.id}" aria-pressed="${p.id === S.productId}"><img data-asset="${esc(p.packshot)}" alt=""><span>${esc(p.name)}</span></button>`).join('');
-  hydrateImgs($('#packet-grid'));
-  const vp = $('#variety-pick'); vp.hidden = S.productId !== 'none' || !all.length;
-  if (!vp.hidden) {
-    if (!all.some((p) => p.id === S.varietyId)) S.varietyId = null;
-    $('#sel-variety').innerHTML = '<option value="">Not specified</option>' + all.map((p) => `<option value="${p.id}" ${p.id === S.varietyId ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
-  }
-  $('#packet-hint').textContent = list.length ? 'Tap the packet the farmer used, or Skip to record without one.' : 'No packet images for this crop yet — the video will be recorded without a packet.';
+  if (S.productId !== 'none' && !all.some((p) => p.id === S.productId)) S.productId = (all.find((p) => recentPk().includes(p.id) && p.packshot && avail(p.packshot)) || list[0])?.id ?? 'none';
+  pkList($('#packet-grid'), all);
+  $('#variety-pick').hidden = true; S.varietyId = null;
+  const sel = all.find((p) => p.id === S.productId);
+  $('#packet-hint').textContent = sel && !(sel.packshot && avail(sel.packshot)) ? 'This variety has no packet image on the phone yet — the video is saved with the variety name but without a packet.'
+    : all.length ? 'Tap the variety the farmer used — its packet is added to the video. Or Skip.' : 'No varieties for this crop yet — the video will be recorded without a packet.';
   // video type (decides which QC checks apply)
   const types = qcCfg().types; if (!types[S.vtype]) S.vtype = 'farmer';
   const typeOpts = Object.entries(types).map(([k, t]) => `<option value="${k}" ${k === S.vtype ? 'selected' : ''}>${esc(t.label)}</option>`).join('');
@@ -6638,7 +6695,7 @@ async function updatePreview() {
   } catch (e) { if (seq === pvSeq) pv.innerHTML = `<p class="muted small" style="padding:12px">${esc(e.message)}</p>`; }
 }
 $('#crop-chips').addEventListener('click', (e) => { const c = e.target.closest('[data-crop]'); if (c) { S.crop = c.dataset.crop; renderSetup(); } });
-$('#packet-grid').addEventListener('click', (e) => { const c = e.target.closest('[data-pid]'); if (c) { S.productId = c.dataset.pid === 'none' ? 'none' : Number(c.dataset.pid); renderSetup(); } });
+$('#packet-grid').addEventListener('click', (e) => { const c = e.target.closest('[data-pid]'); if (c) { S.productId = c.dataset.pid === 'none' ? 'none' : Number(c.dataset.pid); notePk(S.productId); renderSetup(); } });
 function vtypeHint() { const t = qcCfg().types[S.vtype]; $('#vtype-hint').textContent = t?.hint ? 'QC checks: ' + t.hint : ''; $('#up-vtype-hint').textContent = t?.hint || ''; }
 $('#sel-vtype').addEventListener('change', (e) => { S.vtype = e.target.value; saveSetup(); $('#up-vtype').value = S.vtype; vtypeHint(); });
 $('#up-vtype').addEventListener('change', (e) => { S.vtype = e.target.value; saveSetup(); $('#sel-vtype').value = S.vtype; vtypeHint(); });
@@ -6744,12 +6801,14 @@ function frame(now) {
   if (E.fast) return; // the fast path draws the canvas itself
   if (E.phase === 'outro') { if (E.comp.drawOutro(now)) finishOutro(); return; }
   if (E.phase === 'upload-ready' || E.phase === 'upload') { uploadFrame(now); return; }
+  if (E.phase === 'rec') E.comp.pausedMs = E.pausedMs + (E.paused ? now - E.pauseAt : 0);  // strip text stops while paused
   E.comp.drawLive(camVideo.readyState >= 2 ? camVideo : null, camVideo.videoWidth, camVideo.videoHeight, now);
-  if (E.phase === 'rec') {
-    E.qa?.tick((now - E.recStart) / 1000, camVideo.readyState >= 2 ? camVideo : null, camVideo.videoWidth, camVideo.videoHeight);
-    const s = Math.floor((now - E.recStart) / 1000);
+  if (E.phase === 'rec' && !E.paused) {
+    const recNow = now - E.pausedMs;   // recording time without the paused parts
+    E.qa?.tick((recNow - E.recStart) / 1000, camVideo.readyState >= 2 ? camVideo : null, camVideo.videoWidth, camVideo.videoHeight);
+    const s = Math.floor((recNow - E.recStart) / 1000);
     $('#rec-time b').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
-    if (!E.thumb && now - E.recStart > 1200) { E.thumb = 'pending'; NSLComposer.thumbOf(E.comp).then((b) => (E.thumb = b)); }
+    if (!E.thumb && recNow - E.recStart > 1200) { E.thumb = 'pending'; NSLComposer.thumbOf(E.comp).then((b) => (E.thumb = b)); }
     if (s >= MAX_SECS) { toast(`${Math.round(MAX_SECS / 60)}-minute limit reached`); stopRec(); }
   }
 }
@@ -6832,16 +6891,37 @@ async function startRec() {
     E.rec.onstop = saveRecording;
     E.rec.start(1000);
   } catch (e) { toast('Could not start recording: ' + e.message); return; }
-  E.phase = 'rec'; E.source = 'camera'; E.recStart = performance.now(); E.thumb = null;
+  E.phase = 'rec'; E.source = 'camera'; E.recStart = performance.now(); E.thumb = null; E.paused = false; E.pausedMs = 0;
+  setPauseUi(); $('#rec-pause').hidden = false;
   $('#rec-btn').classList.add('on'); $('#rec-btn').setAttribute('aria-label', 'Stop recording');
   $('#rec-time').hidden = false; $('#guide').style.opacity = 0.5; $('#rec-hint').textContent = 'Recording… tap to stop';
   $('#cam-back').disabled = true; $('#cam-flip').disabled = true;
   try { E.wake = await navigator.wakeLock?.request('screen'); } catch {}
 }
+// Pause / resume: the same video continues, paused parts are not in the file
+function setPauseUi() {
+  const b = $('#rec-pause'); b.classList.toggle('paused', !!E.paused);
+  b.setAttribute('aria-label', E.paused ? 'Resume recording' : 'Pause recording');
+  $('#rec-time').classList.toggle('paused', !!E.paused);
+  if (E.phase === 'rec') $('#rec-hint').textContent = E.paused ? 'Paused — tap ▶ to continue' : 'Recording… tap to stop';
+}
+function pauseRec() {
+  if (E.phase !== 'rec' || E.paused) return;
+  try { E.rec.pause(); } catch { toast('This phone cannot pause. Tap stop to finish the video.'); return; }
+  E.paused = true; E.pauseAt = performance.now(); setPauseUi();
+}
+function resumeRec() {
+  if (E.phase !== 'rec' || !E.paused) return;
+  try { E.rec.resume(); } catch {}
+  E.pausedMs += performance.now() - E.pauseAt; E.paused = false; setPauseUi();
+}
+$('#rec-pause').addEventListener('click', () => (E.paused ? resumeRec() : pauseRec()));
 function stopRec() {
   if (E.phase !== 'rec') return;
-  if (performance.now() - E.recStart < 2000) { toast('Record at least 2 seconds.'); return; }
-  E.duration = (performance.now() - E.recStart) / 1000;
+  if (E.paused) resumeRec();
+  if (performance.now() - E.recStart - E.pausedMs < 2000) { toast('Record at least 2 seconds.'); return; }
+  $('#rec-pause').hidden = true;
+  E.duration = (performance.now() - E.recStart - E.pausedMs) / 1000;
   const t = E.ac.currentTime; E.micGain.gain.setValueAtTime(1, t); E.micGain.gain.linearRampToValueAtTime(0, t + 0.25);
   E.comp.beginOutro(E.ac, E.dest);
   E.phase = 'outro'; $('#guide').style.opacity = 0; $('#rec-hint').textContent = ''; $('#busy').hidden = false; $('#busy-msg').textContent = 'Adding brand outro…'; $('#rec-btn').disabled = true;
@@ -6892,7 +6972,7 @@ async function finishVideo(blob, type, codec, info) {
 }
 function resetCamUi() {
   $('#scr-cam').classList.remove('uploading'); $('#up-panel').hidden = true; $('#busy').hidden = true; $('#up-go').disabled = false; try { upVideo.pause(); } catch {}
-  E.phase = 'idle'; $('#rec-btn').classList.remove('on'); $('#rec-btn').disabled = false; $('#rec-time').hidden = true;
+  E.phase = 'idle'; E.paused = false; $('#rec-pause').hidden = true; $('#rec-time').classList.remove('paused'); $('#rec-btn').classList.remove('on'); $('#rec-btn').disabled = false; $('#rec-time').hidden = true;
   $('#guide').style.opacity = 1; $('#rec-hint').textContent = "Frame the farmer in the outline"; $('#cam-back').disabled = false; $('#cam-flip').disabled = false;
 }
 
@@ -6939,10 +7019,9 @@ function renderUpPanel() {
   const crops = b.crops.filter((c) => productsFor(S.state, c.key).length);
   if (!crops.some((c) => c.key === S.crop)) S.crop = crops[0]?.key || null;
   $('#up-crop').innerHTML = crops.map((c) => `<option ${c.key === S.crop ? 'selected' : ''}>${esc(c.key)}</option>`).join('') || '<option value="">—</option>';
-  const list = S.crop ? productsFor(S.state, S.crop).filter((p) => p.packshot && avail(p.packshot)).sort((a, z) => a.name.localeCompare(z.name)) : [];
-  $('#up-packs').innerHTML = `<button type="button" class="up-pk" role="radio" data-pid="none" aria-checked="${S.productId === 'none'}"><span class="none">No packet</span>Skip</button>`
-    + list.map((p) => `<button type="button" class="up-pk" role="radio" data-pid="${p.id}" aria-checked="${p.id === S.productId}"><img data-asset="${esc(p.packshot)}" alt="">${esc(p.name)}</button>`).join('');
-  hydrateImgs($('#up-packs'));
+  const all = S.crop ? productsFor(S.state, S.crop) : [];
+  if (S.productId !== 'none' && !all.some((p) => p.id === S.productId)) S.productId = (all.find((p) => p.packshot && avail(p.packshot)))?.id ?? 'none';
+  pkList($('#up-packs'), all, 'dark');
   $('#up-tk').checked = S.tickerOn; $('#up-tk-txt').textContent = S.tickerOn ? '' : '(optional)';
   $('#up-farmer').hidden = !S.tickerOn;
   document.querySelectorAll('#up-farmer input').forEach((i) => { if (document.activeElement !== i) i.value = S.farmer[i.dataset.k] || ''; });
@@ -6953,7 +7032,7 @@ $('#up-lang').addEventListener('change', (e) => { S.language = S.prefLang = e.ta
 $('#sel-state').addEventListener('change', (e) => { S.state = e.target.value; S.productId = null; saveSetup(); renderSetup(); });
 $('#up-state').addEventListener('change', (e) => { S.state = e.target.value; S.productId = null; saveSetup(); upChanged(); });
 $('#up-crop').addEventListener('change', (e) => { S.crop = e.target.value; S.productId = null; upChanged(); });
-$('#up-packs').addEventListener('click', (e) => { const c = e.target.closest('[data-pid]'); if (!c) return; S.productId = c.dataset.pid === 'none' ? 'none' : Number(c.dataset.pid); upChanged(); });
+$('#up-packs').addEventListener('click', (e) => { const c = e.target.closest('[data-pid]'); if (!c) return; S.productId = c.dataset.pid === 'none' ? 'none' : Number(c.dataset.pid); notePk(S.productId); upChanged(); });
 $('#up-tk').addEventListener('change', (e) => { S.tickerOn = e.target.checked; $('#tk-on').checked = S.tickerOn; $('#tk-fields').hidden = !S.tickerOn; upChanged(); });
 // farmer details typed on the upload screen: kept in sync with the setup screen, preview refreshes as they type
 let upTkT;
@@ -7064,6 +7143,8 @@ function endUpload() {
 }
 // If the MDO switches apps mid-way, pause both the video and the recording so nothing freezes in the output
 document.addEventListener('visibilitychange', () => {
+  // a call or app switch during camera recording pauses it; the MDO taps ▶ to continue
+  if (E.phase === 'rec' && document.hidden && !E.paused) { pauseRec(); return; }
   if (E.phase !== 'upload' || !E.rec) return;
   if (document.hidden) { upVideo.pause(); if (E.rec.state === 'recording') E.rec.pause(); }
   else { if (E.rec.state === 'paused') E.rec.resume(); upVideo.play().catch(() => {}); }
