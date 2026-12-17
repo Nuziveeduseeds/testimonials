@@ -465,6 +465,9 @@ details.bulk{margin-top:14px}details.bulk summary{cursor:pointer;color:#555;font
 .pks-prev{display:flex;gap:12px;align-items:flex-start}
 .pks-prev canvas{height:220px;width:auto;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.2)}
 
+.add-crop{border:1.5px dashed #c9bfb5;background:#fff;border-radius:999px;padding:6px 14px;font:inherit;font-weight:700;cursor:pointer;color:#7a6f66}
+.mx select[data-jset]{font:inherit;padding:6px 8px;border:1px solid #ddd3c9;border-radius:8px;background:#fff}
+
 </style>
 </head>
 <body>
@@ -845,7 +848,7 @@ details.bulk{margin-top:14px}details.bulk summary{cursor:pointer;color:#555;font
           <span class="muted small" id="mx-crop-st"></span>
           <form id="mx-add" class="mx-add"><input name="name" placeholder="New variety name" required><input name="code" placeholder="Product code"><button class="btn primary sm">Add variety</button></form>
         </div>
-        <table class="mx"><thead><tr><th>Packshot</th><th>Variety</th><th>Code</th><th>Active</th><th></th></tr></thead><tbody id="mx"></tbody></table>
+        <table class="mx"><thead><tr><th>Packshot</th><th>Variety</th><th>Code</th><th title="Which brand jacket this variety's videos use">Jacket</th><th>Active</th><th></th></tr></thead><tbody id="mx"></tbody></table>
       </div>
       <div class="tabp" id="t-outro" hidden>
         <p class="muted">Without an uploaded outro, every video ends with the built-in 3-second outro: the Nuziveedu logo settling in on white with soft background music. Upload a 3-second MP4 to replace it.</p>
@@ -1027,7 +1030,7 @@ const Local = (() => {
     for (const [l, o] of Object.entries(S.jackets)) { jackets[l] = {}; for (const [k, ref] of Object.entries(o)) jackets[l][k] = url(ref); }
     const outros = {}; for (const [k, ref] of Object.entries(S.outros || {})) outros[k] = url(ref);
     const products = S.products.filter((x) => x.active).map((p) => ({ id: p.id, crop: p.crop, name: p.name, code: p.code, packshot: url(p.packshot), states: p.states }));
-    return { version: Date.now(), qc: S.qc || null, states: S.states, crops: S.crops, languages: S.jacketNames || M.LANGUAGES, cropStates: S.cropStates || M.DEFAULT_CROP_STATES, packetSize: S.packetSize || 'M', stateLanguage: M.STATE_LANGUAGE, products, jackets, outros, logo: url(S.logo) };
+    return { version: Date.now(), qc: S.qc || null, states: S.states, crops: S.crops, languages: S.jacketNames || M.LANGUAGES, cropStates: S.cropStates || M.DEFAULT_CROP_STATES, packetSize: S.packetSize || 'M', productJackets: S.productJackets || {}, stateLanguage: M.STATE_LANGUAGE, products, jackets, outros, logo: url(S.logo) };
   }
   function parseCsv(t) {
     const rows = []; let row = [], cell = '', qt = false;
@@ -1159,6 +1162,21 @@ const Local = (() => {
     ['GET', /^\/api\/admin\/assets$/, async () => {
       const b = await bootstrap();
       return { ...b, allProducts: S.products.map((p) => ({ ...p, packshot: url(p.packshot) })) };
+    }],
+    // which jacket set a variety uses ('' = the main jacket), e.g. Aasan Kheti varieties → "Asankheti"
+    ['PUT', /^\/api\/admin\/product-jacket$/, async ({ body }) => {
+      await loadMaster(true); const id = Number(body?.id); if (!S.products.some((p) => p.id === id)) bad(404, 'Variety not found.');
+      const set = String(body?.set || '').trim().slice(0, 40);
+      S.productJackets = { ...(S.productJackets || {}) }; if (set) S.productJackets[id] = set; else delete S.productJackets[id];
+      await save(); return { ok: true };
+    }],
+    ['POST', /^\/api\/admin\/crops$/, async ({ body }) => {
+      await loadMaster(true); const name = String(body?.name || '').trim().replace(/\s+/g, ' ').slice(0, 30);
+      if (!name || /[<>/\\]/.test(name)) bad(400, 'Type a crop name, e.g. Wheat.');
+      if (S.crops.some((c) => c.key.toLowerCase() === name.toLowerCase())) bad(400, `${name} is already in the list.`);
+      S.crops = [...S.crops, { key: name, seasons: '' }];
+      S.cropStates = { ...(S.cropStates || M.DEFAULT_CROP_STATES), [name]: [] };   // a new crop shows in every state until states are chosen
+      await save(); return { ok: true, crop: name };
     }],
     ['PUT', /^\/api\/admin\/packet-size$/, async ({ body }) => {
       await loadMaster(true); if (!['S', 'M', 'L', 'XL'].includes(body?.size)) bad(400, 'Choose Small, Medium, Large or Extra large.');
@@ -1611,6 +1629,7 @@ const Local = (() => {
     lowfps: 'Close other apps, or use a faster phone if available.',
     format: 'Update Chrome to record MP4.',
     corrupt: 'Choose another video or record again.',
+    stopped: 'Close other apps and add the jacket again. If it stops again, record the testimonial with the camera.',
   };
 
 
@@ -1879,11 +1898,12 @@ const Local = (() => {
       if (dur < minDur && !meta.decodeError) add('technical', 'moderate', 0, dur, `Very short for a ${this.tdef.label.toLowerCase()} (${dur.toFixed(0)} s; aim for ${minDur}+ s).`, 'short');
       (this.frozen || []).slice(0, 3).forEach(([a, b]) => add('technical', 'moderate', a, b, `Frozen picture between ${mmss(a)}–${mmss(b)}.`, 'frozen'));
       if ((this.black || 0) > 0.05) add('technical', (this.black > 0.5 ? 'critical' : 'moderate'), 0, dur, 'Black frames detected.', 'black');
-      if (meta.decodeError) { critical.push({ code: 'corrupt', action: 'rerecord', msg: 'The video is corrupted or cannot be played.' }); add('technical', 'critical', 0, 0, 'The video could not be played.', 'corrupt'); P.technical.score = 1; }
+      if (meta.stoppedAt) { critical.push({ code: 'stopped', action: 'rerecord', msg: `The phone stopped playing this video at ${mmss(meta.stoppedAt)}, so only that part was used.` }); add('technical', 'critical', meta.stoppedAt, meta.stoppedAt, `Playback stopped at ${mmss(meta.stoppedAt)} on this phone.`, 'stopped'); P.technical.score = 1; }
+      else if (meta.decodeError) { critical.push({ code: 'corrupt', action: 'rerecord', msg: 'The video is corrupted or cannot be played.' }); add('technical', 'critical', 0, 0, 'The video could not be played.', 'corrupt'); P.technical.score = 1; }
       if ((this.black || 0) > 0.5) critical.push({ code: 'black', action: 'rerecord', msg: 'Most of the video is black.' });
 
       P.content = { state: 'pending', note: 'Rated by the marketing team on the dashboard' };
-      const result = { version: c.version, type: this.type, params: P, critical, capReview, issues: issues.sort((x, y) => sevRank(y.severity) - sevRank(x.severity)).slice(0, 12), tech: P.technical.metrics, analysedAt: new Date().toISOString() };
+      const result = { version: c.version, type: this.type, params: P, critical, capReview, issues: issues.sort((x, y) => sevRank(y.severity) - sevRank(x.severity)).slice(0, 12), tech: { ...P.technical.metrics, ...(meta.fastFallback ? { fastFallback: meta.fastFallback } : {}) }, analysedAt: new Date().toISOString() };
       return Object.assign(result, evaluate(result, c));
     }
   }
@@ -6611,6 +6631,29 @@ async function checkOffline() {
 const L = (u) => Q.assets.local(u); // local copy of a brand file when saved
 // The Hindi jacket is built into the app, so there is always a jacket to record with, even on a phone that never finished downloading
 const builtinJacket = (o) => window.NSL_ASSETS?.[o === 'landscape' ? 'jacketL' : 'jacketP'] || null;
+// header under the MDO's name: who the MDO is, from the MDO directory (the state dropdown only decides the crops)
+function whoMeta() { if (S.mdo) $('#who-meta').textContent = [S.mdo.mdo_id, S.mdo.district, S.mdo.state].filter(Boolean).join(' · '); }
+// ---- jacket sets: a variety can be linked to a set (e.g. Aasan Kheti varieties → "Asankheti · <language>") ----
+// the closed dropdown shows only the option text, so a set jacket names its set ("Asankheti – Hindi", not just "Hindi")
+const jLabel = (l) => (l.includes(' · ') ? l.replace(' · ', ' – ') : l);
+const setOf = (l) => (l && l.includes(' · ') ? l.split(' · ')[0] : '');
+const baseOf = (l) => (l ? l.split(' · ').pop() : '');
+const wantedSet = () => (typeof S.productId === 'number' && S.boot?.productJackets?.[S.productId]) || '';
+// every jacket is offered (Main jacket / Asankheti groups); the MDO chooses
+function jacketList(ok) { return S.boot.languages.filter(ok); }
+// optional: a variety linked to a set on the dashboard pre-selects that set once when it is picked; the MDO can still change it
+function pickLang(list, usable) {
+  if (S.jsetFor !== S.productId) {
+    S.jsetFor = S.productId; const ws = wantedSet();
+    const hit = ws && list.find((x) => setOf(x) === ws && baseOf(x) === baseOf(S.language) && usable(x));
+    if (hit) { S.jsetAuto = hit !== S.language || S.jsetAuto; return hit; }
+    // the set was chosen automatically for the previous variety: go back to the main jacket in the same language
+    if (S.jsetAuto) { S.jsetAuto = false; const main = list.find((x) => !setOf(x) && baseOf(x) === baseOf(S.language) && usable(x)); if (main) return main; }
+  }
+  if (list.includes(S.language) && usable(S.language)) return S.language;
+  const by = (b) => list.find((x) => baseOf(x) === b && usable(x));
+  return by(baseOf(S.prefLang)) || by(baseOf(S.language)) || by(S.boot.stateLanguage?.[S.state || S.mdo?.state]) || by('Hindi') || list.find(usable) || null;
+}
 function groupJackets(list, opt) {
   const main = list.filter((l) => !l.includes(' · ')), sets = {};
   list.filter((l) => l.includes(' · ')).forEach((l) => (sets[l.split(' · ')[0]] ||= []).push(l));
@@ -6651,7 +6694,7 @@ function logout() { S.token = null; LS.del('nsl.token'); LS.del('nsl.mdo'); Q.kv
 // ---------------- setup screen ----------------
 function enterSetup() {
   $('#who-name').textContent = S.mdo.name;
-  $('#who-meta').textContent = [S.mdo.mdo_id, S.mdo.district, S.mdo.state].filter(Boolean).join(' · ');
+  whoMeta();
   const st = $('#sel-state'), states = S.boot.states || [];
   st.innerHTML = '<option value="">Choose state</option>' + states.map((x) => `<option>${esc(x)}</option>`).join('');
   if (!states.includes(S.state)) S.state = states.includes(S.mdo.state) ? S.mdo.state : '';
@@ -6690,11 +6733,12 @@ function renderSetup() {
   document.querySelectorAll('.or-opt').forEach((b2) => b2.setAttribute('aria-checked', b2.dataset.o === S.orientation));
   // languages: only those with a jacket uploaded for this orientation
   const up = (l) => !!b.jackets[l]?.[S.orientation], has = (l) => !!jacketSrc(l, S.orientation);
-  if (S.prefLang && has(S.prefLang)) S.language = S.prefLang; // the MDO's own choice comes back once its jacket is available
-  if (!has(S.language)) S.language = [b.stateLanguage[S.mdo?.state], 'Hindi', ...b.languages].find((l) => l && has(l)) || null;
+  const shown = jacketList((l) => up(l) || l === 'Hindi');
+  if (S.prefLang && shown.includes(S.prefLang) && has(S.prefLang) && S.jsetFor === S.productId) S.language = S.prefLang; // the MDO's own choice comes back once its jacket is available
+  S.language = pickLang(shown, has);
   // jackets that are uploaded come first; extra jacket sets ("Asankheti · Telugu") are grouped under their set name
-  const opt = (l) => `<option value="${esc(l)}" ${has(l) ? '' : 'disabled'}>${esc(l.split(' · ').pop())}${has(l) ? '' : up(l) ? ' — not saved on this phone (needs internet)' : ' — not uploaded yet'}</option>`;
-  $('#sel-lang').innerHTML = groupJackets(b.languages.filter((l) => up(l) || l === 'Hindi'), opt);
+  const opt = (l) => `<option value="${esc(l)}" ${has(l) ? '' : 'disabled'}>${esc(jLabel(l))}${has(l) ? '' : up(l) ? ' — not saved on this phone (needs internet)' : ' — not uploaded yet'}</option>`;
+  $('#sel-lang').innerHTML = groupJackets(shown, opt);
   if (S.language) $('#sel-lang').value = S.language;
   // preview
   const pv = $('#jacket-prev'); pv.className = S.orientation;
@@ -6728,7 +6772,7 @@ $('#sel-vtype').addEventListener('change', (e) => { S.vtype = e.target.value; sa
 $('#up-vtype').addEventListener('change', (e) => { S.vtype = e.target.value; saveSetup(); $('#sel-vtype').value = S.vtype; vtypeHint(); });
 $('#sel-variety').addEventListener('change', (e) => { S.varietyId = e.target.value ? Number(e.target.value) : null; saveSetup(); });
 document.querySelectorAll('.or-opt').forEach((b) => b.addEventListener('click', () => { S.orientation = b.dataset.o; renderSetup(); }));
-$('#sel-lang').addEventListener('change', (e) => { S.language = S.prefLang = e.target.value; renderSetup(); });
+$('#sel-lang').addEventListener('change', (e) => { S.language = S.prefLang = e.target.value; S.jsetAuto = false; renderSetup(); });
 $('#tk-on').addEventListener('change', (e) => { S.tickerOn = e.target.checked; $('#tk-fields').hidden = !S.tickerOn; saveSetup(); updatePreview(); });
 let tkT;
 // ---- farmer details follow the jacket language: English typing turns into that script ("ramarao" → "రామారావు") ----
@@ -6977,10 +7021,11 @@ async function finishVideo(blob, type, codec, info) {
   try {
     const src = E.source === 'upload' ? upVideo : camVideo, tr = E.stream?.getVideoTracks?.()[0];
     let fps = tr?.getSettings?.().frameRate || 0;
-    if (E.source === 'upload') { const q = upVideo.getVideoPlaybackQuality?.(); fps = q && E.duration > 1 ? q.totalVideoFrames / E.duration : 0; }
+    if (E.source === 'upload') { const q = upVideo.getVideoPlaybackQuality?.(); fps = q && E.duration > 1 ? q.totalVideoFrames / E.duration : 0; if (fps > 61) fps = 0; } // retries after a stall decode extra frames
     if (info) fps = info.fps;
     qc = E.qa?.finish({ duration: E.duration, width: info?.width || src.videoWidth, height: info?.height || src.videoHeight, fps, codec: type, webm: !/mp4/.test(type),
-      source: E.source || 'camera', noAudioTrack: E.qcNoAudio, decodeError: E.qcDecodeError || (E.source === 'upload' && E.duration < 0.5) }) || null;
+      source: E.source || 'camera', noAudioTrack: E.qcNoAudio, decodeError: E.qcDecodeError || (E.source === 'upload' && E.duration < 0.5),
+      stoppedAt: E.source === 'upload' ? E.upStoppedAt || 0 : 0, fastFallback: E.source === 'upload' ? E.fastFallback || '' : '' }) || null;
   } catch (e) { console.warn('QC failed', e); }
   E.qa = null;
   if (qc) { meta.qc = qc; meta.qc_score = qc.score; meta.qc_status = qc.action; }
@@ -7007,6 +7052,11 @@ function resetCamUi() {
 // The MDO picks a video from the phone; it is played through the same compositor (jacket, packet, ticker)
 // and re-recorded with the brand outro, so the result is identical to a live recording.
 const upVideo = document.createElement('video'); upVideo.playsInline = true; upVideo.setAttribute('playsinline', ''); upVideo.preload = 'auto';
+// Kept in the page (tiny, almost transparent): some Android phones pause or starve a video that is not in the page,
+// which stopped long uploads after a few seconds
+upVideo.setAttribute('aria-hidden', 'true');
+upVideo.style.cssText = 'position:fixed;left:0;bottom:0;width:64px;height:36px;opacity:.01;pointer-events:none;z-index:-1';
+document.body.appendChild(upVideo);
 $('#btn-upload').addEventListener('click', () => $('#file-vid').click());
 $('#up-other').addEventListener('click', () => $('#file-vid').click());
 $('#up-go').addEventListener('click', startUpload);
@@ -7014,7 +7064,7 @@ $('#file-vid').addEventListener('change', async (e) => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   if (!window.MediaRecorder) { $('#setup-err').textContent = 'This browser cannot process video. Please use Chrome on Android or Safari on iPhone.'; return; }
   if (upVideo.src) URL.revokeObjectURL(upVideo.src);
-  upVideo.src = URL.createObjectURL(f); upVideo.muted = false; E.upFile = f; E.fastFailed = false;
+  upVideo.src = URL.createObjectURL(f); upVideo.muted = false; E.upFile = f; E.fastFailed = false; E.fastFallback = ''; E.upStoppedAt = 0; E.upNudges = 0; E.upNudgeAt = 0;
   try {
     await new Promise((res, rej) => { upVideo.onloadedmetadata = res; upVideo.onerror = () => rej(new Error('This video cannot be opened here. Choose an MP4 recorded with the phone camera.')); });
   } catch (err) { $('#setup-err').textContent = err.message; if (!$('#scr-cam').hidden) { resetCamUi(); closeCamera(); } return; }
@@ -7039,9 +7089,9 @@ $('#file-vid').addEventListener('change', async (e) => {
 // Choices for the uploaded video, shown over its preview: jacket language, crop, packet, farmer strip
 function renderUpPanel() {
   const b = S.boot, has = (l) => !!jacketSrc(l, S.orientation);
-  const langs = b.languages.filter(has);
-  if (!has(S.language)) S.language = [b.stateLanguage[S.mdo?.state], 'Hindi', ...langs].find((l) => l && has(l)) || null;
-  $('#up-lang').innerHTML = langs.length ? groupJackets(langs, (l) => `<option value="${esc(l)}" ${l === S.language ? 'selected' : ''}>${esc(l.split(' · ').pop())}</option>`) : '<option value="">No jacket uploaded</option>';
+  const langs = jacketList(has);
+  S.language = pickLang(langs, has);
+  $('#up-lang').innerHTML = langs.length ? groupJackets(langs, (l) => `<option value="${esc(l)}" ${l === S.language ? 'selected' : ''}>${esc(jLabel(l))}</option>`) : '<option value="">No jacket uploaded</option>';
   $('#up-state').innerHTML = '<option value="">Choose state</option>' + (b.states || []).map((x) => `<option ${x === S.state ? 'selected' : ''}>${esc(x)}</option>`).join('');
   const crops = b.crops.filter((c) => productsFor(S.state, c.key).length);
   if (!crops.some((c) => c.key === S.crop)) S.crop = crops[0]?.key || null;
@@ -7055,9 +7105,9 @@ function renderUpPanel() {
   $('#up-go').disabled = !S.language;
 }
 async function upChanged() { saveSetup(); renderSetup(); renderUpPanel(); try { await buildLayers(); } catch (e) { toast(e.message); } }
-$('#up-lang').addEventListener('change', (e) => { S.language = S.prefLang = e.target.value; upChanged(); });
-$('#sel-state').addEventListener('change', (e) => { S.state = e.target.value; S.productId = null; saveSetup(); renderSetup(); });
-$('#up-state').addEventListener('change', (e) => { S.state = e.target.value; S.productId = null; saveSetup(); upChanged(); });
+$('#up-lang').addEventListener('change', (e) => { S.language = S.prefLang = e.target.value; S.jsetAuto = false; upChanged(); });
+$('#sel-state').addEventListener('change', (e) => { S.state = e.target.value; S.productId = null; saveSetup(); whoMeta(); renderSetup(); });
+$('#up-state').addEventListener('change', (e) => { S.state = e.target.value; S.productId = null; saveSetup(); whoMeta(); upChanged(); });
 $('#up-crop').addEventListener('change', (e) => { S.crop = e.target.value; S.productId = null; upChanged(); });
 $('#up-packs').addEventListener('click', (e) => { const c = e.target.closest('[data-pid]'); if (!c) return; S.productId = c.dataset.pid === 'none' ? 'none' : Number(c.dataset.pid); notePk(S.productId); upChanged(); });
 $('#up-tk').addEventListener('change', (e) => { S.tickerOn = e.target.checked; $('#tk-on').checked = S.tickerOn; $('#tk-fields').hidden = !S.tickerOn; upChanged(); });
@@ -7072,9 +7122,19 @@ function uploadFrame(now) {
   E.comp.drawLive(upVideo.readyState >= 2 ? upVideo : null, upVideo.videoWidth, upVideo.videoHeight, now);
   if (E.phase !== 'upload') return;
   E.qa?.tick(upVideo.currentTime, upVideo.readyState >= 2 ? upVideo : null, upVideo.videoWidth, upVideo.videoHeight);
-  // a video that stops advancing for 8 s is treated as damaged
-  if (upVideo.currentTime !== E.upLastT) { E.upLastT = upVideo.currentTime; E.upLastMove = now; }
-  else if (!document.hidden && now - E.upLastMove > 8000) { if (upVideo.currentTime < 0.5) failDamaged(); else { E.qcDecodeError = true; endUpload(); } return; }
+  // a video that stops advancing: nudge it back into play a few times before giving up
+  // (our own small skip forward is not "moving again": the count resets only after 1 s of real playback)
+  if (upVideo.currentTime !== E.upLastT) { E.upLastT = upVideo.currentTime; E.upLastMove = now; if (upVideo.currentTime > (E.upNudgeAt || 0) + 1) E.upNudges = 0; }
+  else if (!document.hidden && !upVideo.ended && now - E.upLastMove > 4000) {
+    if ((E.upNudges || 0) < 4) {
+      E.upNudges = (E.upNudges || 0) + 1; E.upLastMove = now;
+      console.warn('Upload playback stalled at', upVideo.currentTime.toFixed(2), '— retry', E.upNudges);
+      try { if (E.upNudges > 1) upVideo.currentTime = Math.min(upVideo.duration || 1e9, upVideo.currentTime + 0.1 * E.upNudges); } catch {}
+      E.upNudgeAt = upVideo.currentTime;
+      upVideo.play().catch(() => {});
+    } else if (upVideo.currentTime < 0.5) { failDamaged(); return; }
+    else { E.upStoppedAt = upVideo.currentTime; endUpload(); return; }
+  }
   const lim = Math.min(Number.isFinite(upVideo.duration) ? upVideo.duration : MAX_SECS, MAX_SECS);
   $('#busy-msg').textContent = `Adding brand jacket… ${Math.min(99, Math.round(upVideo.currentTime / lim * 100))}%`;
   if (!E.thumb && upVideo.currentTime > 1.2) { E.thumb = 'pending'; NSLComposer.thumbOf(E.comp).then((b) => (E.thumb = b)); }
@@ -7137,7 +7197,7 @@ async function startFast() {
   } catch (e) { r = { fallback: e.message }; }
   E.fast = false;
   if (!r || r.fallback) {
-    console.warn('Fast branding not used:', r?.fallback);
+    console.warn('Fast branding not used:', r?.fallback); E.fastFallback = String(r?.fallback || 'unknown').slice(0, 120);
     E.qa = null; E.phase = 'upload-ready'; $('#busy').hidden = true; $('#up-panel').hidden = false; $('#cam-back').disabled = false;
     try { await buildLayers(); } catch {}
     E.raf = requestAnimationFrame(frame);
@@ -7676,9 +7736,13 @@ $('#jk').addEventListener('click', async (e) => {
   if (del) { const [lang, o] = del.dataset.jkdel.split('|'); await api(`/api/admin/jackets/${encodeURIComponent(lang)}/${o}`, { method: 'DELETE' }); toast('Jacket removed'); loadAssets(); }
 });
 
+// jacket sets come from the jacket names ("Asankheti · Hindi" → set "Asankheti"); '' = the main jacket
+const jsets = () => [...new Set((A.languages || []).filter((l) => l.includes(' · ')).map((l) => l.split(' · ')[0]))];
+const jsetOpts = (cur) => ['', ...jsets(), ...(cur && !jsets().includes(cur) ? [cur] : [])].map((s) => `<option value="${esc(s)}" ${s === cur ? 'selected' : ''}>${s ? esc(s) : 'Main jacket'}</option>`).join('');
 function renderMatrix() {
   const cnt = (c) => A.allProducts.filter((p) => p.crop === c).length;
-  $('#crop-tabs').innerHTML = A.crops.map((c) => `<button data-crop="${esc(c.key)}" aria-pressed="${c.key === mxCrop}">${esc(c.key)}<small>${cnt(c.key)}</small></button>`).join('');
+  $('#crop-tabs').innerHTML = A.crops.map((c) => `<button data-crop="${esc(c.key)}" aria-pressed="${c.key === mxCrop}">${esc(c.key)}<small>${cnt(c.key)}</small></button>`).join('')
+    + '<button type="button" class="add-crop" id="mx-add-crop" title="Add a crop such as Wheat or Jute">+ Add crop</button>';
   const cs = A.cropStates?.[mxCrop] || [];
   $('#mx-crop-st').textContent = cs.length ? `MDOs see ${mxCrop} in: ${cs.join(', ')}` : `MDOs see ${mxCrop} in every state`;
   const q = $('#mx-q').value.trim().toLowerCase();
@@ -7687,11 +7751,25 @@ function renderMatrix() {
     <td><div class="pk checker" data-pk title="Upload transparent PNG packshot">${p.packshot ? `<img src="${esc(p.packshot)}" alt="">` : 'Upload<br>PNG'}</div></td>
     <td><input class="nm" value="${esc(p.name)}" data-f="name" aria-label="Variety name"></td>
     <td><input class="code" value="${esc(p.code || '')}" data-f="code" aria-label="Product code"></td>
+    <td><select data-jset aria-label="Jacket for this variety">${jsetOpts(A.productJackets?.[p.id] || '')}</select></td>
     <td><input type="checkbox" class="tog" data-act ${p.active ? 'checked' : ''} aria-label="Active"></td>
     <td>${p.packshot ? '<button class="btn sm ghost" data-pkdel>Remove PNG</button> ' : ''}<button class="btn sm ghost" data-del>Delete</button></td></tr>`).join('')
-    : `<tr><td colspan="5"><div class="empty">${mxCrop === 'Mustard' && !q ? 'No Mustard varieties yet. Add the first one above, then upload its packshot.' : 'No varieties match.'}</div></td></tr>`;
+    : `<tr><td colspan="6"><div class="empty">${mxCrop === 'Mustard' && !q ? 'No Mustard varieties yet. Add the first one above, then upload its packshot.' : 'No varieties match.'}</div></td></tr>`;
 }
-$('#crop-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-crop]'); if (b) { mxCrop = b.dataset.crop; renderMatrix(); } });
+$('#crop-tabs').addEventListener('click', async (e) => {
+  if (e.target.closest('#mx-add-crop')) {
+    const name = await ask('Add a crop', '<label for="crop-n">Crop name</label><input id="crop-n" style="width:100%" placeholder="e.g. Wheat" maxlength="30"><p class="muted small">It shows to MDOs in every state once it has at least one variety. Use “States for this crop…” to limit it.</p>', () => $('#crop-n').value.trim(), 'Add crop');
+    if (!name) return;
+    try { const r = await api('/api/admin/crops', { method: 'POST', json: { name } }); mxCrop = r.crop; toast(`${r.crop} added — now add its varieties and packshots`); loadAssets(); } catch (err) { toast(err.message, 5000); }
+    return;
+  }
+  const b = e.target.closest('[data-crop]'); if (b) { mxCrop = b.dataset.crop; renderMatrix(); }
+});
+$('#mx').addEventListener('change', async (e) => {
+  const sel = e.target.closest('[data-jset]'); if (!sel) return; const id = Number(sel.closest('tr').dataset.id);
+  try { await api('/api/admin/product-jacket', { method: 'PUT', json: { id, set: sel.value } }); A.productJackets = { ...(A.productJackets || {}) }; if (sel.value) A.productJackets[id] = sel.value; else delete A.productJackets[id];
+    toast(sel.value ? `Videos of this variety now use the ${sel.value} jacket` : 'Videos of this variety now use the main jacket'); } catch (err) { toast(err.message, 5000); }
+});
 $('#mx-q').addEventListener('input', renderMatrix);
 $('#mx-add').addEventListener('submit', async (e) => {
   e.preventDefault(); const f = e.target;
